@@ -9,6 +9,10 @@ import 'package:allamanda_hpp/features/auth/presentation/auth_providers.dart';
 import 'package:allamanda_hpp/features/ingredients/data/ingredient_repository.dart';
 import 'package:allamanda_hpp/features/ingredients/domain/ingredient_models.dart';
 import 'package:allamanda_hpp/features/ingredients/presentation/ingredient_providers.dart';
+import 'package:allamanda_hpp/features/products/data/product_repository.dart';
+import 'package:allamanda_hpp/features/products/domain/product_models.dart';
+import 'package:allamanda_hpp/features/products/presentation/product_providers.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -164,6 +168,48 @@ class _EmptyIngredientRepo implements IngredientRepository {
       const [];
 }
 
+class _EmptyProductRepo implements ProductRepository {
+  @override
+  Future<List<Product>> listProducts({required String workspaceId}) async =>
+      const [];
+
+  @override
+  Future<Product> getProduct({required String id}) =>
+      throw UnimplementedError();
+
+  @override
+  Future<bool> hasCalculationHistory({required String productId}) async => false;
+
+  @override
+  Future<ProductSaveResult> createProduct({
+    required String workspaceId,
+    required ProductInput input,
+    Uint8List? rawPhotoBytes,
+  }) =>
+      throw UnimplementedError();
+
+  @override
+  Future<ProductSaveResult> updateProduct({
+    required String id,
+    required ProductInput input,
+    Uint8List? rawPhotoBytes,
+    bool removePhoto = false,
+  }) =>
+      throw UnimplementedError();
+
+  @override
+  Future<Product> setActive({required String id, required bool isActive}) =>
+      throw UnimplementedError();
+
+  @override
+  Future<void> deleteProduct({required String id}) =>
+      throw UnimplementedError();
+
+  @override
+  Future<String> getSignedPhotoUrl({required String photoPath}) =>
+      throw UnimplementedError();
+}
+
 void main() {
   group('Auth & Workspace Flow (US-201, US-202, 5-tab Shell)', () {
     testWidgets('unauthenticated user is redirected to LoginScreen and validates inputs', (
@@ -256,6 +302,7 @@ void main() {
               authRepositoryProvider.overrideWithValue(fakeAuth),
               workspaceRepositoryProvider.overrideWithValue(fakeWs),
               ingredientRepositoryProvider.overrideWithValue(_EmptyIngredientRepo()),
+              productRepositoryProvider.overrideWithValue(_EmptyProductRepo()),
             ],
             child: const AllamandaApp(useGoogleFonts: false),
           ),
@@ -304,6 +351,10 @@ void main() {
         await tester.tap(find.byKey(const Key('nav_tab_bahan')));
         await tester.pumpAndSettle();
         expect(find.text('Belum ada bahan baku'), findsOneWidget);
+
+        await tester.tap(find.byKey(const Key('nav_tab_resep')));
+        await tester.pumpAndSettle();
+        expect(find.text('Belum ada menu'), findsOneWidget);
 
         await tester.tap(find.byKey(const Key('nav_tab_abc')));
         await tester.pumpAndSettle();

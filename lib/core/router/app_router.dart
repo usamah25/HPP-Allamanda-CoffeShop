@@ -6,6 +6,9 @@ import 'package:allamanda_hpp/features/ingredients/presentation/ingredient_categ
 import 'package:allamanda_hpp/features/ingredients/presentation/ingredient_detail_screen.dart';
 import 'package:allamanda_hpp/features/ingredients/presentation/ingredient_form_screen.dart';
 import 'package:allamanda_hpp/features/ingredients/presentation/ingredients_screen.dart';
+import 'package:allamanda_hpp/features/products/presentation/product_detail_screen.dart';
+import 'package:allamanda_hpp/features/products/presentation/product_form_screen.dart';
+import 'package:allamanda_hpp/features/products/presentation/products_screen.dart';
 import 'package:allamanda_hpp/features/shell/presentation/app_shell.dart';
 import 'package:allamanda_hpp/features/shell/presentation/tab_placeholder_screen.dart';
 import 'package:flutter/material.dart';
@@ -23,6 +26,9 @@ abstract final class AppRoutes {
   static String ingredientDetail(String id) => '/bahan/$id';
   static String ingredientEdit(String id) => '/bahan/$id/edit';
   static const String resep = '/resep';
+  static const String productCreate = '/resep/menu/baru';
+  static String productDetail(String id) => '/resep/menu/$id';
+  static String productEdit(String id) => '/resep/menu/$id/edit';
   static const String abc = '/abc';
   static const String laporan = '/laporan';
 }
@@ -159,15 +165,27 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: AppRoutes.resep,
-                builder: (context, state) => const TabPlaceholderScreen(
-                  titlePrefix: 'Menu & ',
-                  titleAccent: 'Resep',
-                  icon: Icons.menu_book_outlined,
-                  emptyTitle: 'Modul Menu, Resep & Harga Jual',
-                  description:
-                      'Pengelolaan menu, takaran resep bersusut, dan rekomendasi '
-                      'harga jual akan hadir secara bertahap pada FASE 3–6.',
-                ),
+                builder: (context, state) => const ProductsScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'menu/baru',
+                    builder: (context, state) => const ProductFormScreen(),
+                  ),
+                  GoRoute(
+                    path: 'menu/:id',
+                    builder: (context, state) => ProductDetailScreen(
+                      productId: state.pathParameters['id']!,
+                    ),
+                    routes: [
+                      GoRoute(
+                        path: 'edit',
+                        builder: (context, state) => ProductFormScreen(
+                          productId: state.pathParameters['id']!,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ],
           ),

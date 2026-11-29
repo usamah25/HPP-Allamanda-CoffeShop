@@ -20,6 +20,8 @@ Status: `ASUMSI` (dipakai sampai klien menjawab), `FINAL` (sudah dikonfirmasi). 
 | D-13 | Produk yang sudah memiliki riwayat perhitungan tidak dihapus permanen melalui aplikasi (gunakan `is_active = false`) | FINAL (konfirmasi pemilik proyek, GATE 1) |
 | D-14 | Metadata `is_estimate` (default `true`) & `source_note` pada 5 tabel input biaya (`ingredients`, `resource_costs`, `activity_capacity`, `product_activity_usage`, `production_volumes`); jika `is_estimate = false`, `source_note` wajib tidak kosong (`0002_estimate_metadata.sql`) | FINAL (konfirmasi pemilik proyek, GATE 1) |
 | D-15 | Demo seed (`supabase/seeds/demo_seed.sql`) dipisahkan dari `supabase/migrations/` dan hanya dijalankan eksplisit di lingkungan dev/testing | FINAL (konfirmasi pemilik proyek, GATE 1) |
+| D-16 | Bahan baku yang sudah memiliki riwayat harga (`ingredient_price_history`) atau digunakan pada resep tidak dihapus permanen (gunakan arsip `is_archived = true`, FK `ON DELETE RESTRICT`); `log_ingredient_price()` mencatat baris historis baru secara append-only ketika `purchase_price`, `purchase_qty_base`, `purchased_at`, `is_estimate`, atau `source_note` berubah (`IS DISTINCT FROM`) | FINAL (konfirmasi pemilik proyek, FASE 3) |
+| D-17 | Foto produk bersifat opsional; format utama WebP (fallback JPEG), target kompresi klien ≤ 200 KB, batas server Storage 300 KB (`307200` byte), penamaan file unik ber-UUID (`{workspace_id}/{product_id}_{uuid}.{ext}`) dengan ekstensi dan MIME sesuai hasil kompresi, cleanup file baru bila update DB gagal setelah upload, dan kegagalan hapus foto lama tidak membatalkan perubahan yang sudah berhasil | FINAL (konfirmasi pemilik proyek, FASE 3) |
 
 ## Pertanyaan PRD §8 (dengan asumsi sementara)
 | ID | Pertanyaan | Asumsi sementara |
