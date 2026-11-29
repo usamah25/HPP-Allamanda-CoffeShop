@@ -9,6 +9,7 @@ declare
   ws_a uuid; ws_b uuid;
   cat_a uuid; cat_b uuid;
   ing_a uuid; ing_b uuid;
+  ing_a_unused uuid;
   prod_a uuid; prod_b uuid;
   act_a uuid; act_b uuid;
   rc_a uuid; rc_b uuid;
@@ -16,7 +17,10 @@ declare
   calc_a uuid;
   v_calc jsonb;
   v_recon jsonb;
+  v_snap_before jsonb;
+  v_snap_after jsonb;
   v_cnt integer;
+  v_cnt_before integer;
   v_unit_before numeric;
   v_unit_after numeric;
   v_created_by uuid;
@@ -444,6 +448,149 @@ begin
       raise exception 'FAIL [4j]: unexpected error on reparenting resource_allocation: %', sqlerrm;
     end if;
   end;
+
+  -- ================================================================
+  -- 5. CATALOG HARDENING, APPEND-ONLY PRICE HISTORY & SNAPSHOT SAFETY (0003)
+  -- ================================================================
+  -- Switch back to authenticated member u_a
+  perform set_config('request.jwt.claim.sub', u_a::text, true);
+  perform set_config('request.jwt.claim.role', 'authenticated', true);
+  perform set_config('request.jwt.claims', json_build_object('sub', u_a::text, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+
+  -- 5a. Complete price history trigger on all 5 tracked columns (using IS DISTINCT FROM)
+  select count(*) into v_cnt_before from public.ingredient_price_history where ingredient_id = ing_a;
+  -- purchased_at change
+  update public.ingredients set purchased_at = '2026-11-15' where id = ing_a;
+  -- source_note change
+  update public.ingredients set source_note = 'Nota Kopi Jaya 15/11/2026' where id = ing_a;
+  -- is_estimate + source_note -> NULL change
+  update public.ingredients set is_estimate = true, source_note = null where id = ing_a;
+  -- purchase_qty_base change
+  update public.ingredients set purchase_qty_base = 500 where id = ing_a;
+  select count(*) into v_cnt from public.ingredient_price_history where ingredient_id = ing_a;
+  if v_cnt <> v_cnt_before + 4 then
+    raise exception 'FAIL [5a]: expected % price history rows after 4 tracked updates, got %', v_cnt_before + 4, v_cnt;
+  end if;
+
+  -- Unrelated column update (name / is_archived) must NOT append duplicate history row
+  update public.ingredients set name = 'Kopi Arabika Premium', is_archived = true where id = ing_a;
+  select count(*) into v_cnt from public.ingredient_price_history where ingredient_id = ing_a;
+  if v_cnt <> v_cnt_before + 4 then
+    raise exception 'FAIL [5a]: unrelated update unexpectedly logged price history (count=%)', v_cnt;
+  end if;
+  update public.ingredients set is_archived = false where id = ing_a;
+
+  -- Member cannot forge INSERT, UPDATE, or DELETE on ingredient_price_history
+  begin
+    insert into public.ingredient_price_history (workspace_id, ingredient_id, purchase_price, purchase_qty_base)
+      values (ws_a, ing_a, 1, 1);
+    raise exception 'EXPECTED_ERROR_NOT_RAISED: client direct insert ingredient_price_history';
+  exception
+    when insufficient_privilege then null;
+    when others then raise exception 'FAIL [5a]: unexpected error on client price history insert: %', sqlerrm;
+  end;
+
+  update public.ingredient_price_history set purchase_price = 1 where ingredient_id = ing_a;
+  get diagnostics v_cnt = row_count;
+  if v_cnt <> 0 then raise exception 'FAIL [5a]: member updated ingredient_price_history'; end if;
+
+  delete from public.ingredient_price_history where ingredient_id = ing_a;
+  get diagnostics v_cnt = row_count;
+  if v_cnt <> 0 then raise exception 'FAIL [5a]: member deleted ingredient_price_history'; end if;
+
+  -- 5b. Ingredient with price history (even when unused in recipes) cannot be permanently deleted
+  insert into public.ingredients (workspace_id, name, base_unit, purchase_price, purchase_qty_base)
+    values (ws_a, 'Bahan Baru Uji', 'g', 10000, 500) returning id into ing_a_unused;
+  begin
+    delete from public.ingredients where id = ing_a_unused;
+    raise exception 'EXPECTED_ERROR_NOT_RAISED: delete ingredient with price history';
+  exception when foreign_key_violation then null; end;
+
+  -- Archiving works cleanly and preserves price history
+  update public.ingredients set is_archived = true where id = ing_a_unused;
+  select count(*) into v_cnt from public.ingredient_price_history where ingredient_id = ing_a_unused;
+  if v_cnt <> 1 then raise exception 'FAIL [5b]: price history missing after archive'; end if;
+
+  -- 5c. base_unit cannot change if ingredient is used in recipe_items; allowed if unused
+  begin
+    update public.ingredients set base_unit = 'ml' where id = ing_a;
+    raise exception 'EXPECTED_ERROR_NOT_RAISED: change base_unit of used ingredient';
+  exception when others then
+    if sqlerrm not like '%Satuan dasar bahan tidak dapat diubah%' then
+      raise exception 'FAIL [5c]: wrong error on base_unit change: %', sqlerrm;
+    end if;
+  end;
+  update public.ingredients set base_unit = 'ml' where id = ing_a_unused;
+
+  -- 5d. Non-blank CHECK constraints
+  begin
+    insert into public.ingredient_categories (workspace_id, name) values (ws_a, '   ');
+    raise exception 'EXPECTED_ERROR_NOT_RAISED: blank category name';
+  exception when check_violation then null; end;
+
+  begin
+    insert into public.products (workspace_id, name, yield_qty, yield_label) values (ws_a, '   ', 1, 'gelas');
+    raise exception 'EXPECTED_ERROR_NOT_RAISED: blank product name';
+  exception when check_violation then null; end;
+
+  begin
+    insert into public.products (workspace_id, name, yield_qty, yield_label) values (ws_a, 'Menu Uji', 1, '  ');
+    raise exception 'EXPECTED_ERROR_NOT_RAISED: blank yield_label';
+  exception when check_violation then null; end;
+
+  -- 5e. Snapshot immutability under ingredient, product, and recipe mutations + no DELETE on calculated product
+  select unit_cost, snapshot into v_unit_before, v_snap_before from public.calculations where id = calc_a;
+
+  update public.ingredients set purchase_price = 999999, waste_pct = 0.2 where id = ing_a;
+  update public.products set name = 'Espresso A Baru', yield_qty = 5 where id = prod_a;
+  update public.recipe_items set qty_base = 99 where product_id = prod_a and ingredient_id = ing_a;
+
+  select unit_cost, snapshot into v_unit_after, v_snap_after from public.calculations where id = calc_a;
+  if v_unit_after <> v_unit_before or v_snap_after <> v_snap_before then
+    raise exception 'FAIL [5e]: historical calculation snapshot changed after operational edits';
+  end if;
+
+  -- Deleting a product with calculation history is blocked; deactivation succeeds
+  begin
+    delete from public.products where id = prod_a;
+    raise exception 'EXPECTED_ERROR_NOT_RAISED: delete product with calculation history';
+  exception when others then
+    if sqlerrm not like '%tidak boleh diubah%' then
+      raise exception 'FAIL [5e]: unexpected error deleting calculated product: %', sqlerrm;
+    end if;
+  end;
+  update public.products set is_active = false where id = prod_a;
+
+  -- Trigger-level immutability on ingredient_price_history even when bypassing RLS
+  reset role;
+  begin
+    update public.ingredient_price_history set purchase_price = 1 where ingredient_id = ing_a;
+    raise exception 'EXPECTED_ERROR_NOT_RAISED: superuser update ingredient_price_history';
+  exception when others then
+    if sqlerrm not like '%tidak boleh diubah%' then
+      raise exception 'FAIL [5a]: trigger did not block UPDATE on ingredient_price_history: %', sqlerrm;
+    end if;
+  end;
+
+  begin
+    delete from public.ingredient_price_history where ingredient_id = ing_a;
+    raise exception 'EXPECTED_ERROR_NOT_RAISED: superuser delete ingredient_price_history';
+  exception when others then
+    if sqlerrm not like '%tidak boleh dihapus%' then
+      raise exception 'FAIL [5a]: trigger did not block DELETE on ingredient_price_history: %', sqlerrm;
+    end if;
+  end;
+
+  -- Verify storage bucket limits on product-photos
+  select count(*) into v_cnt
+  from storage.buckets
+  where id = 'product-photos'
+    and file_size_limit = 307200
+    and allowed_mime_types = array['image/webp', 'image/jpeg'];
+  if v_cnt <> 1 then
+    raise exception 'FAIL [5]: product-photos bucket limits not configured as expected';
+  end if;
 end $test$;
 
 select 'ALL RLS AND COMPOSITE FK TESTS PASSED' as result;
