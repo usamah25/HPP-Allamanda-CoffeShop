@@ -1,0 +1,53 @@
+# 08 — Keputusan, Asumsi, dan Pertanyaan Klien
+
+Status: `ASUMSI` (dipakai sampai klien menjawab), `FINAL` (sudah dikonfirmasi). Agen **tidak boleh** mengubah status ke FINAL tanpa konfirmasi manusia.
+
+## Keputusan teknis
+| ID | Keputusan | Status |
+|---|---|---|
+| D-01 | Flutter + Supabase Free Plan | FINAL (permintaan pengembang) |
+| D-02 | Mesin hitung di Postgres (NUMERIC eksak), snapshot server-side via `save_calculation`, tanpa `INSERT`/`UPDATE`/`DELETE` langsung klien pada `calculations` | FINAL (konfirmasi pemilik proyek, GATE 1) |
+| D-03 | Tenaga kerja = aktivitas berjenis `labor`; gaji dialokasikan ke aktivitas | ASUMSI |
+| D-04 | Mode tarif: `capacity` (default, sesuai PRD) atau `absorb_all`; klien memilih | ASUMSI |
+| D-05 | Online-only v1; Android dulu | ASUMSI |
+| D-06 | Pembulatan harga jual ke atas, kelipatan `rounding_step` (default 1; 100/500/1000) | ASUMSI |
+| D-07 | Susut bahan (`waste_pct`) dimasukkan ke biaya bahan | ASUMSI |
+| D-08 | Harga bahan = harga pembelian terakhir (riwayat tersimpan); rata-rata tertimbang ditunda | ASUMSI |
+| D-09 | Jenis biaya (`labor`/`overhead`) melekat pada aktivitas | ASUMSI |
+| D-10 | Nilai dalam 1e-6 dari kelipatan step dianggap kelipatan itu | FINAL (teknis) |
+| D-11 | Hitung ditolak bila data tidak lengkap (fail loudly) | FINAL (teknis) |
+| D-12 | Excel klien TIDAK wajib; validasi memakai template independen, bukti fisik, dan persetujuan pemilik (docs 09 §4) | ASUMSI |
+| D-13 | Produk yang sudah memiliki riwayat perhitungan tidak dihapus permanen melalui aplikasi (gunakan `is_active = false`) | FINAL (konfirmasi pemilik proyek, GATE 1) |
+| D-14 | Metadata `is_estimate` (default `true`) & `source_note` pada 5 tabel input biaya (`ingredients`, `resource_costs`, `activity_capacity`, `product_activity_usage`, `production_volumes`); jika `is_estimate = false`, `source_note` wajib tidak kosong (`0002_estimate_metadata.sql`) | FINAL (konfirmasi pemilik proyek, GATE 1) |
+| D-15 | Demo seed (`supabase/seeds/demo_seed.sql`) dipisahkan dari `supabase/migrations/` dan hanya dijalankan eksplisit di lingkungan dev/testing | FINAL (konfirmasi pemilik proyek, GATE 1) |
+
+## Pertanyaan PRD §8 (dengan asumsi sementara)
+| ID | Pertanyaan | Asumsi sementara |
+|---|---|---|
+| Q-01 | Punya data biaya operasional bulanan? | Ada; diinput manual per bulan |
+| Q-02 | HPP saat ini hanya bahan atau sudah dengan tenaga kerja/overhead? | Bahan saja → ABC menambah dua komponen lain |
+| Q-03 | Aktivitas apa saja yang dihitung? | Persiapan, mesin kopi, pembuatan, pengemasan |
+| Q-04 | Setiap menu sudah punya resep tetap? Angka dibulatkan klien (5rb) vs eksak (5.400)? | Ada; app memakai eksak |
+| Q-05 | Satu gelas, satu batch, atau keduanya? | Keduanya via `yield_qty` |
+| Q-06 | Markup, profit margin, atau keduanya? | Keduanya |
+| Q-07 | Siapa pengguna dan hak aksesnya? | Owner dan admin; keduanya CRUD |
+| Q-08 | Laporan perlu PDF/Excel? | PDF dan Excel |
+| Q-09 | Satu cabang saja? | Satu (skema siap multi-workspace) |
+| Q-10 | Perlu riwayat harga/pembelian? | Ya, riwayat harga bahan |
+
+## Pertanyaan baru dari analisis
+| ID | Pertanyaan | Mengapa penting |
+|---|---|---|
+| Q-11 | Berapa cost driver yang dipakai tiap menu per aktivitas (mis. berapa shot, menit)? | ABC tidak bisa jalan tanpa ini |
+| Q-12 | Total kuantitas driver per bulan dari mana (aktual atau target)? | Menentukan tarif |
+| Q-13 | (Opsional) Apakah ada file Excel/catatan hitung yang dipakai sekarang? | Jika ada: pembanding tambahan. Jika tidak: pakai template di docs/templates |
+| Q-14 | Total HPP Rp20.000 pada contoh itu mencakup tenaga kerja dan overhead? Rinciannya? | Memverifikasi rumus |
+| Q-15 | Harga jual dibulatkan ke kelipatan berapa? | Pembulatan |
+| Q-16 | Bagaimana biaya listrik/air/gaji dibagi ke aktivitas (persentase, meteran, jam kerja)? | Alokasi tahap 1 |
+| Q-17 | Volume produksi per menu per bulan (angka nyata)? | Rekonsiliasi dan mode absorb_all |
+| Q-18 | Kapasitas bulanan tiap aktivitas (jam mesin, menit barista)? | Tarif mode capacity |
+| Q-19 | Persentase susut tiap bahan (es mencair, tumpah, sisa)? | Akurasi bahan |
+| Q-20 | Kemasan (cup, tutup, sedotan) dicatat sebagai bahan per unit? | Hindari hitung ganda |
+| Q-21 | Toleransi selisih yang dianggap cocok (usulan: ≤ Rp1 atau ≤ 1%)? | Kriteria penerimaan docs 09 |
+| Q-22 | Siapa yang menyetujui hasil hitung tangan (pemilik/manajer) dan kapan? | Persetujuan FX-02 |
+| Q-23 | Siapa mengumpulkan data pilot (volume harian, stopwatch) dan berapa minggu? | Kualitas data tingkat C |
