@@ -1,0 +1,188 @@
+import 'package:allamanda_hpp/features/auth/presentation/auth_providers.dart';
+import 'package:allamanda_hpp/features/auth/presentation/create_workspace_screen.dart';
+import 'package:allamanda_hpp/features/auth/presentation/login_screen.dart';
+import 'package:allamanda_hpp/features/auth/presentation/workspace_gate_screen.dart';
+import 'package:allamanda_hpp/features/shell/presentation/app_shell.dart';
+import 'package:allamanda_hpp/features/shell/presentation/tab_placeholder_screen.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+abstract final class AppRoutes {
+  static const String login = '/login';
+  static const String workspaceGate = '/workspace-gate';
+  static const String workspaceSetup = '/workspace-setup';
+  static const String beranda = '/beranda';
+  static const String bahan = '/bahan';
+  static const String resep = '/resep';
+  static const String abc = '/abc';
+  static const String laporan = '/laporan';
+}
+
+final _routerRefreshProvider = Provider<_RouterRefreshListenable>((ref) {
+  final listenable = _RouterRefreshListenable();
+  ref.listen(authStateProvider, (_, _) => listenable.notify());
+  ref.listen(myWorkspacesProvider, (_, _) => listenable.notify());
+  ref.onDispose(listenable.dispose);
+  return listenable;
+});
+
+class _RouterRefreshListenable extends ChangeNotifier {
+  void notify() => notifyListeners();
+}
+
+final appRouterProvider = Provider<GoRouter>((ref) {
+  final refreshListenable = ref.watch(_routerRefreshProvider);
+
+  final router = GoRouter(
+    initialLocation: AppRoutes.beranda,
+    refreshListenable: refreshListenable,
+    redirect: (context, state) {
+      final location = state.matchedLocation;
+      final authAsync = ref.read(authStateProvider);
+      final workspacesAsync = ref.read(myWorkspacesProvider);
+
+      if (authAsync.isLoading) {
+        return location == AppRoutes.workspaceGate
+            ? null
+            : AppRoutes.workspaceGate;
+      }
+
+      if (authAsync.hasError) {
+        return location == AppRoutes.workspaceGate
+            ? null
+            : AppRoutes.workspaceGate;
+      }
+
+      final user = authAsync.asData?.value;
+      if (user == null) {
+        return location == AppRoutes.login ? null : AppRoutes.login;
+      }
+
+      if (workspacesAsync.isLoading || workspacesAsync.hasError) {
+        return location == AppRoutes.workspaceGate
+            ? null
+            : AppRoutes.workspaceGate;
+      }
+
+      final workspaces = workspacesAsync.asData?.value ?? const [];
+      if (workspaces.isEmpty) {
+        return location == AppRoutes.workspaceSetup
+            ? null
+            : AppRoutes.workspaceSetup;
+      }
+
+      if (location == AppRoutes.login ||
+          location == AppRoutes.workspaceGate ||
+          location == AppRoutes.workspaceSetup) {
+        return AppRoutes.beranda;
+      }
+
+      return null;
+    },
+    routes: [
+      GoRoute(
+        path: AppRoutes.login,
+        builder: (context, state) => const LoginScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.workspaceGate,
+        builder: (context, state) => const WorkspaceGateScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.workspaceSetup,
+        builder: (context, state) => const CreateWorkspaceScreen(),
+      ),
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, navigationShell) {
+          return AppShell(navigationShell: navigationShell);
+        },
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.beranda,
+                builder: (context, state) => const TabPlaceholderScreen(
+                  titlePrefix: 'Ringkasan ',
+                  titleAccent: 'Beranda',
+                  icon: Icons.home_outlined,
+                  emptyTitle: 'Fondasi workspace siap digunakan',
+                  description:
+                      'Dashboard ringkasan HPP (US-203) dijadwalkan pada tahap '
+                      'berikutnya setelah modul bahan, menu, dan ABC tersedia.',
+                ),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.bahan,
+                builder: (context, state) => const TabPlaceholderScreen(
+                  titlePrefix: 'Daftar ',
+                  titleAccent: 'Bahan',
+                  icon: Icons.inventory_2_outlined,
+                  emptyTitle: 'Modul Bahan Baku',
+                  description:
+                      'Pencatatan bahan baku, satuan dasar (g, ml, pcs), '
+                      'riwayat harga, dan status Estimasi/Aktual akan hadir di FASE 3.',
+                ),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.resep,
+                builder: (context, state) => const TabPlaceholderScreen(
+                  titlePrefix: 'Menu & ',
+                  titleAccent: 'Resep',
+                  icon: Icons.menu_book_outlined,
+                  emptyTitle: 'Modul Menu, Resep & Harga Jual',
+                  description:
+                      'Pengelolaan menu, takaran resep bersusut, dan rekomendasi '
+                      'harga jual akan hadir secara bertahap pada FASE 3–6.',
+                ),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.abc,
+                builder: (context, state) => const TabPlaceholderScreen(
+                  titlePrefix: 'Biaya ',
+                  titleAccent: 'ABC',
+                  icon: Icons.tune_outlined,
+                  emptyTitle: 'Modul Aktivitas & Alokasi Biaya',
+                  description:
+                      'Input biaya sumber daya bulanan, alokasi tepat 100%, '
+                      'kapasitas driver, dan volume produksi akan hadir di FASE 4.',
+                ),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.laporan,
+                builder: (context, state) => const TabPlaceholderScreen(
+                  titlePrefix: 'Laporan ',
+                  titleAccent: 'HPP',
+                  icon: Icons.bar_chart_outlined,
+                  emptyTitle: 'Modul Riwayat & Rekonsiliasi',
+                  description:
+                      'Rekonsiliasi kapasitas, riwayat perhitungan immutable, '
+                      'dan ekspor laporan akan hadir di FASE 5–6.',
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    ],
+  );
+
+  ref.onDispose(router.dispose);
+  return router;
+});
