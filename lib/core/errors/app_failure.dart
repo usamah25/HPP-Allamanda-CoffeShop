@@ -66,6 +66,14 @@ final class DatabaseFailure extends AppFailure {
   });
 }
 
+final class StorageFailure extends AppFailure {
+  const StorageFailure({
+    required super.message,
+    super.actionHint,
+    super.code,
+  });
+}
+
 final class ConfigurationFailure extends AppFailure {
   const ConfigurationFailure({
     required super.message,
@@ -114,9 +122,45 @@ abstract final class AppErrorMapper {
       return _mapPostgrestException(error);
     }
 
+    if (error is StorageException) {
+      return _mapStorageException(error);
+    }
+
     return const UnknownFailure(
       message: 'Terjadi kendala yang tidak terduga.',
       actionHint: 'Silakan coba kembali beberapa saat lagi.',
+    );
+  }
+
+  static StorageFailure _mapStorageException(StorageException error) {
+    final lower = error.message.toLowerCase();
+    if (error.statusCode == '413' ||
+        lower.contains('maximum allowed size') ||
+        lower.contains('payload too large')) {
+      return StorageFailure(
+        message: 'Ukuran foto melebihi batas maksimal server (300 KB).',
+        actionHint: 'Pilih foto lain atau ulangi kompresi gambar.',
+        code: error.statusCode,
+      );
+    }
+    if (lower.contains('mime type') || lower.contains('not supported')) {
+      return StorageFailure(
+        message: 'Format foto tidak didukung server.',
+        actionHint: 'Gunakan gambar berformat WebP atau JPEG.',
+        code: error.statusCode,
+      );
+    }
+    if (error.statusCode == '403' || lower.contains('row-level security')) {
+      return StorageFailure(
+        message: 'Anda tidak memiliki izin mengakses penyimpanan foto workspace ini.',
+        actionHint: 'Pastikan sesi login dan workspace Anda aktif.',
+        code: error.statusCode,
+      );
+    }
+    return StorageFailure(
+      message: 'Gagal memproses foto di penyimpanan server.',
+      actionHint: 'Periksa koneksi internet Anda lalu coba unggah ulang foto.',
+      code: error.statusCode,
     );
   }
 
@@ -175,6 +219,28 @@ abstract final class AppErrorMapper {
         code: code,
       );
     }
+    if (code == '23503') {
+      if (msg.contains('recipe_items')) {
+        return ValidationFailure(
+          message: 'Bahan tidak dapat dihapus karena masih digunakan pada resep.',
+          actionHint: 'Gunakan tombol Arsipkan agar riwayat resep tetap aman.',
+          code: code,
+        );
+      }
+      if (msg.contains('ingredient_price_history')) {
+        return ValidationFailure(
+          message:
+              'Bahan yang sudah memiliki riwayat harga tidak dapat dihapus permanen.',
+          actionHint: 'Gunakan tombol Arsipkan agar riwayat harga tetap terjaga.',
+          code: code,
+        );
+      }
+      return ValidationFailure(
+        message: 'Data masih direferensikan oleh catatan lain sehingga tidak dapat dihapus.',
+        actionHint: 'Gunakan opsi arsip atau nonaktifkan data terlebih dahulu.',
+        code: code,
+      );
+    }
     if (code == '23505') {
       return ValidationFailure(
         message: 'Data dengan nama atau kunci yang sama sudah ada.',
@@ -186,6 +252,13 @@ abstract final class AppErrorMapper {
       return ValidationFailure(
         message: 'Data berstatus Aktual wajib menyertakan catatan bukti/sumber.',
         actionHint: 'Isi kolom bukti/sumber (mis. nota atau hasil ukur) atau tandai sebagai Estimasi.',
+        code: code,
+      );
+    }
+    if (code == '23514' && msg.contains('not_blank')) {
+      return ValidationFailure(
+        message: 'Nama atau label tidak boleh kosong.',
+        actionHint: 'Isi kolom teks wajib sebelum menyimpan.',
         code: code,
       );
     }
@@ -227,6 +300,12 @@ abstract final class AppErrorMapper {
     }
     if (message.contains('Nama usaha wajib diisi')) {
       return 'Masukkan nama usaha terlebih dahulu sebelum menyimpan.';
+    }
+    if (message.contains('Satuan dasar bahan tidak dapat diubah')) {
+      return 'Satuan dasar terkunci karena bahan sudah dipakai pada resep. Anda tetap dapat mengubah kemasan dalam satuan sejenis.';
+    }
+    if (message.contains('Riwayat harga bahan tidak boleh')) {
+      return 'Riwayat harga bahan bersifat permanen. Ubah harga pada data bahan untuk menambah catatan baru.';
     }
     if (message.contains('tidak boleh diubah')) {
       return 'Riwayat perhitungan bersifat permanen. Lakukan perhitungan baru untuk menyimpan perubahan.';

@@ -110,5 +110,46 @@ void main() {
       expect(actualProof.message, contains('Aktual'));
       expect(actualProof.message, contains('bukti/sumber'));
     });
+
+    test('maps FK restrict 23503, base_unit lock, and StorageException cleanly', () {
+      final usedInRecipe = AppErrorMapper.map(
+        const PostgrestException(
+          message:
+              'update or delete on table "ingredients" violates foreign key constraint "recipe_items_workspace_id_ingredient_id_fkey"',
+          code: '23503',
+        ),
+      );
+      expect(usedInRecipe, isA<ValidationFailure>());
+      expect(usedInRecipe.message, contains('resep'));
+
+      final hasPriceHistory = AppErrorMapper.map(
+        const PostgrestException(
+          message:
+              'update or delete on table "ingredients" violates foreign key constraint "ingredient_price_history_workspace_ingredient_fkey"',
+          code: '23503',
+        ),
+      );
+      expect(hasPriceHistory, isA<ValidationFailure>());
+      expect(hasPriceHistory.message, contains('riwayat harga'));
+
+      final lockedUnit = AppErrorMapper.map(
+        const PostgrestException(
+          message:
+              'Satuan dasar bahan tidak dapat diubah karena sudah dipakai pada resep',
+          code: 'P0001',
+        ),
+      );
+      expect(lockedUnit, isA<ValidationFailure>());
+      expect(lockedUnit.actionHint, contains('Satuan dasar terkunci'));
+
+      final tooBig = AppErrorMapper.map(
+        const StorageException(
+          'The object exceeded the maximum allowed size',
+          statusCode: '413',
+        ),
+      );
+      expect(tooBig, isA<StorageFailure>());
+      expect(tooBig.message, contains('300 KB'));
+    });
   });
 }
