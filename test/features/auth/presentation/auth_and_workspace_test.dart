@@ -6,6 +6,9 @@ import 'package:allamanda_hpp/features/auth/data/auth_repository.dart';
 import 'package:allamanda_hpp/features/auth/data/workspace_repository.dart';
 import 'package:allamanda_hpp/features/auth/domain/auth_models.dart';
 import 'package:allamanda_hpp/features/auth/presentation/auth_providers.dart';
+import 'package:allamanda_hpp/features/ingredients/data/ingredient_repository.dart';
+import 'package:allamanda_hpp/features/ingredients/domain/ingredient_models.dart';
+import 'package:allamanda_hpp/features/ingredients/presentation/ingredient_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -90,6 +93,75 @@ class _FakeWorkspaceRepository implements WorkspaceRepository {
     _workspaces.insert(0, created);
     return created;
   }
+}
+
+class _EmptyIngredientRepo implements IngredientRepository {
+  @override
+  Future<List<IngredientCategory>> listCategories({required String workspaceId}) async =>
+      const [];
+
+  @override
+  Future<IngredientCategory> createCategory({
+    required String workspaceId,
+    required String name,
+  }) =>
+      throw UnimplementedError();
+
+  @override
+  Future<IngredientCategory> updateCategory({
+    required String id,
+    required String name,
+  }) =>
+      throw UnimplementedError();
+
+  @override
+  Future<void> deleteCategory({required String id}) =>
+      throw UnimplementedError();
+
+  @override
+  Future<List<Ingredient>> listIngredients({
+    required String workspaceId,
+    bool includeArchived = true,
+  }) async =>
+      const [];
+
+  @override
+  Future<Ingredient> getIngredient({required String id}) =>
+      throw UnimplementedError();
+
+  @override
+  Future<Ingredient> createIngredient({
+    required String workspaceId,
+    required IngredientInput input,
+  }) =>
+      throw UnimplementedError();
+
+  @override
+  Future<Ingredient> updateIngredient({
+    required String id,
+    required IngredientInput input,
+  }) =>
+      throw UnimplementedError();
+
+  @override
+  Future<Ingredient> setArchived({
+    required String id,
+    required bool isArchived,
+  }) =>
+      throw UnimplementedError();
+
+  @override
+  Future<void> deleteIngredient({required String id}) =>
+      throw UnimplementedError();
+
+  @override
+  Future<bool> isUsedInRecipes({required String ingredientId}) async => false;
+
+  @override
+  Future<List<IngredientPriceEntry>> listPriceHistory({
+    required String ingredientId,
+  }) async =>
+      const [];
 }
 
 void main() {
@@ -183,6 +255,7 @@ void main() {
             overrides: [
               authRepositoryProvider.overrideWithValue(fakeAuth),
               workspaceRepositoryProvider.overrideWithValue(fakeWs),
+              ingredientRepositoryProvider.overrideWithValue(_EmptyIngredientRepo()),
             ],
             child: const AllamandaApp(useGoogleFonts: false),
           ),
@@ -230,7 +303,7 @@ void main() {
 
         await tester.tap(find.byKey(const Key('nav_tab_bahan')));
         await tester.pumpAndSettle();
-        expect(find.text('Modul Bahan Baku'), findsOneWidget);
+        expect(find.text('Belum ada bahan baku'), findsOneWidget);
 
         await tester.tap(find.byKey(const Key('nav_tab_abc')));
         await tester.pumpAndSettle();

@@ -2,6 +2,10 @@ import 'package:allamanda_hpp/features/auth/presentation/auth_providers.dart';
 import 'package:allamanda_hpp/features/auth/presentation/create_workspace_screen.dart';
 import 'package:allamanda_hpp/features/auth/presentation/login_screen.dart';
 import 'package:allamanda_hpp/features/auth/presentation/workspace_gate_screen.dart';
+import 'package:allamanda_hpp/features/ingredients/presentation/ingredient_categories_screen.dart';
+import 'package:allamanda_hpp/features/ingredients/presentation/ingredient_detail_screen.dart';
+import 'package:allamanda_hpp/features/ingredients/presentation/ingredient_form_screen.dart';
+import 'package:allamanda_hpp/features/ingredients/presentation/ingredients_screen.dart';
 import 'package:allamanda_hpp/features/shell/presentation/app_shell.dart';
 import 'package:allamanda_hpp/features/shell/presentation/tab_placeholder_screen.dart';
 import 'package:flutter/material.dart';
@@ -14,6 +18,10 @@ abstract final class AppRoutes {
   static const String workspaceSetup = '/workspace-setup';
   static const String beranda = '/beranda';
   static const String bahan = '/bahan';
+  static const String ingredientCategories = '/bahan/kategori';
+  static const String ingredientCreate = '/bahan/baru';
+  static String ingredientDetail(String id) => '/bahan/$id';
+  static String ingredientEdit(String id) => '/bahan/$id/edit';
   static const String resep = '/resep';
   static const String abc = '/abc';
   static const String laporan = '/laporan';
@@ -118,15 +126,32 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: AppRoutes.bahan,
-                builder: (context, state) => const TabPlaceholderScreen(
-                  titlePrefix: 'Daftar ',
-                  titleAccent: 'Bahan',
-                  icon: Icons.inventory_2_outlined,
-                  emptyTitle: 'Modul Bahan Baku',
-                  description:
-                      'Pencatatan bahan baku, satuan dasar (g, ml, pcs), '
-                      'riwayat harga, dan status Estimasi/Aktual akan hadir di FASE 3.',
-                ),
+                builder: (context, state) => const IngredientsScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'kategori',
+                    builder: (context, state) =>
+                        const IngredientCategoriesScreen(),
+                  ),
+                  GoRoute(
+                    path: 'baru',
+                    builder: (context, state) => const IngredientFormScreen(),
+                  ),
+                  GoRoute(
+                    path: ':id',
+                    builder: (context, state) => IngredientDetailScreen(
+                      ingredientId: state.pathParameters['id']!,
+                    ),
+                    routes: [
+                      GoRoute(
+                        path: 'edit',
+                        builder: (context, state) => IngredientFormScreen(
+                          ingredientId: state.pathParameters['id']!,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ],
           ),
