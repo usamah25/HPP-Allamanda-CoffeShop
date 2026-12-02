@@ -124,5 +124,29 @@ void main() {
       );
       verifyNever(() => mockClient.from(any()));
     });
+
+    test('updateRoundingStep rejects roundingStep < 1 before calling DB', () async {
+      when(() => mockAuth.currentUser).thenReturn(sbUser);
+      await expectLater(
+        repository.updateRoundingStep(workspaceId: 'ws-1', roundingStep: 0),
+        throwsA(
+          isA<ValidationFailure>().having(
+            (f) => f.message,
+            'message',
+            'Langkah pembulatan minimal 1',
+          ),
+        ),
+      );
+      verifyNever(() => mockClient.from(any()));
+    });
+
+    test('updateRoundingStep rejects unauthenticated caller before calling DB', () async {
+      when(() => mockAuth.currentUser).thenReturn(null);
+      await expectLater(
+        repository.updateRoundingStep(workspaceId: 'ws-1', roundingStep: 500),
+        throwsA(isA<AuthFailure>()),
+      );
+      verifyNever(() => mockClient.from(any()));
+    });
   });
 }

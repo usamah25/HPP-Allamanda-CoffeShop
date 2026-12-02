@@ -65,6 +65,13 @@ class _StubWorkspaceRepo implements WorkspaceRepository {
     required CapacityMode capacityMode,
   }) =>
       throw UnimplementedError();
+
+  @override
+  Future<Workspace> updateRoundingStep({
+    required String workspaceId,
+    required int roundingStep,
+  }) =>
+      throw UnimplementedError();
 }
 
 class _FakePhotoPicker implements ProductPhotoPicker {

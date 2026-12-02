@@ -307,8 +307,18 @@ abstract final class AppErrorMapper {
     if (message.contains('Riwayat harga bahan tidak boleh')) {
       return 'Riwayat harga bahan bersifat permanen. Ubah harga pada data bahan untuk menambah catatan baru.';
     }
-    if (message.contains('tidak boleh diubah')) {
-      return 'Riwayat perhitungan bersifat permanen. Lakukan perhitungan baru untuk menyimpan perubahan.';
+    if (message.contains('tidak boleh diubah') ||
+        message.contains('tidak boleh dihapus')) {
+      return 'Riwayat perhitungan bersifat permanen dan tidak dapat diubah atau dihapus. Lakukan perhitungan baru untuk menyimpan revisi.';
+    }
+    if (message.contains('Margin harus di bawah')) {
+      return 'Gunakan target profit margin di bawah 100% (mis. 20% hingga 60%).';
+    }
+    if (message.contains('Persentase tidak boleh negatif')) {
+      return 'Masukkan persentase 0% atau lebih besar.';
+    }
+    if (message.contains('Langkah pembulatan minimal')) {
+      return 'Pilih langkah pembulatan minimal Rp1 (mis. Rp1, Rp100, Rp500, atau Rp1.000).';
     }
     if (message.contains('Aktivitas tidak boleh dobel')) {
       return 'Pilih aktivitas yang berbeda pada setiap baris alokasi.';

@@ -57,6 +57,13 @@ class _StubWorkspaceRepo implements WorkspaceRepository {
     required CapacityMode capacityMode,
   }) async =>
       _ws;
+
+  @override
+  Future<Workspace> updateRoundingStep({
+    required String workspaceId,
+    required int roundingStep,
+  }) async =>
+      _ws;
 }
 
 class _FakeIngredientRepository implements IngredientRepository {
