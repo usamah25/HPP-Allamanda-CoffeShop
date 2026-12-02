@@ -2,10 +2,16 @@ import 'dart:async';
 
 import 'package:allamanda_hpp/app.dart';
 import 'package:allamanda_hpp/core/errors/app_failure.dart';
+import 'package:allamanda_hpp/features/activities/data/activity_repository.dart';
+import 'package:allamanda_hpp/features/activities/domain/activity_models.dart';
+import 'package:allamanda_hpp/features/activities/presentation/activity_providers.dart';
 import 'package:allamanda_hpp/features/auth/data/auth_repository.dart';
 import 'package:allamanda_hpp/features/auth/data/workspace_repository.dart';
 import 'package:allamanda_hpp/features/auth/domain/auth_models.dart';
 import 'package:allamanda_hpp/features/auth/presentation/auth_providers.dart';
+import 'package:allamanda_hpp/features/costs/data/cost_repository.dart';
+import 'package:allamanda_hpp/features/costs/domain/cost_models.dart';
+import 'package:allamanda_hpp/features/costs/presentation/cost_providers.dart';
 import 'package:allamanda_hpp/features/ingredients/data/ingredient_repository.dart';
 import 'package:allamanda_hpp/features/ingredients/domain/ingredient_models.dart';
 import 'package:allamanda_hpp/features/ingredients/presentation/ingredient_providers.dart';
@@ -232,6 +238,79 @@ class _EmptyProductRepo implements ProductRepository {
       throw UnimplementedError();
 }
 
+class _EmptyActivityRepo implements ActivityRepository {
+  @override
+  Future<List<Activity>> listActivities({required String workspaceId}) async =>
+      const [];
+
+  @override
+  Future<Activity> createActivity({
+    required String workspaceId,
+    required ActivityInput input,
+  }) =>
+      throw UnimplementedError();
+
+  @override
+  Future<Activity> updateActivity({
+    required String id,
+    required ActivityInput input,
+  }) =>
+      throw UnimplementedError();
+
+  @override
+  Future<ActivityDependencyCounts> getDependencies({
+    required String activityId,
+  }) async =>
+      const ActivityDependencyCounts(
+        allocationsCount: 0,
+        usagesCount: 0,
+        capacitiesCount: 0,
+      );
+
+  @override
+  Future<void> deleteActivity({required String id}) =>
+      throw UnimplementedError();
+}
+
+class _EmptyCostRepo implements CostRepository {
+  @override
+  Future<List<ResourceCost>> listResourceCosts({
+    required String workspaceId,
+    required DateTime period,
+  }) async =>
+      const [];
+
+  @override
+  Future<ResourceCost> getResourceCost({required String id}) =>
+      throw UnimplementedError();
+
+  @override
+  Future<ResourceCost> createResourceCost({
+    required String workspaceId,
+    required DateTime period,
+    required ResourceCostInput input,
+  }) =>
+      throw UnimplementedError();
+
+  @override
+  Future<ResourceCost> updateResourceCost({
+    required String id,
+    required ResourceCostInput input,
+  }) =>
+      throw UnimplementedError();
+
+  @override
+  Future<void> deleteResourceCost({required String id}) =>
+      throw UnimplementedError();
+
+  @override
+  Future<void> saveAllocations({
+    required String resourceCostId,
+    required List<AllocationDraftItem> items,
+  }) =>
+      throw UnimplementedError();
+}
+
 void main() {
   group('Auth & Workspace Flow (US-201, US-202, 5-tab Shell)', () {
     testWidgets('unauthenticated user is redirected to LoginScreen and validates inputs', (
@@ -326,6 +405,8 @@ void main() {
               readinessRepositoryProvider.overrideWithValue(StubReadinessRepository()),
               ingredientRepositoryProvider.overrideWithValue(_EmptyIngredientRepo()),
               productRepositoryProvider.overrideWithValue(_EmptyProductRepo()),
+              activityRepositoryProvider.overrideWithValue(_EmptyActivityRepo()),
+              costRepositoryProvider.overrideWithValue(_EmptyCostRepo()),
             ],
             child: const AllamandaApp(useGoogleFonts: false),
           ),
@@ -381,7 +462,7 @@ void main() {
 
         await tester.tap(find.byKey(const Key('nav_tab_abc')));
         await tester.pumpAndSettle();
-        expect(find.text('Modul Aktivitas & Alokasi Biaya'), findsOneWidget);
+        expect(find.text('Tahap 1 — Sumber Daya ke Aktivitas'), findsOneWidget);
 
         // Step 3: Logout via AppBar button + confirmation dialog
         await tester.tap(find.byKey(const Key('shell_logout_button')));

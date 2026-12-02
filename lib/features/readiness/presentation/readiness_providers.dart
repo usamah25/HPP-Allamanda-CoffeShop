@@ -1,8 +1,10 @@
 import 'package:allamanda_hpp/core/errors/app_failure.dart';
 import 'package:allamanda_hpp/core/period/period_provider.dart';
 import 'package:allamanda_hpp/core/supabase/supabase_provider.dart';
+import 'package:allamanda_hpp/features/activities/presentation/activity_providers.dart';
 import 'package:allamanda_hpp/features/auth/domain/auth_models.dart';
 import 'package:allamanda_hpp/features/auth/presentation/auth_providers.dart';
+import 'package:allamanda_hpp/features/costs/presentation/cost_providers.dart';
 import 'package:allamanda_hpp/features/ingredients/presentation/ingredient_providers.dart';
 import 'package:allamanda_hpp/features/products/presentation/product_providers.dart';
 import 'package:allamanda_hpp/features/readiness/data/readiness_repository.dart';
@@ -57,10 +59,12 @@ class DataReadinessController extends AsyncNotifier<DataReadiness> {
     final repo = ref.read(readinessRepositoryProvider);
     await repo.seedDemoData(workspaceId: workspace.id, period: period);
 
-    // Refresh readiness and all catalog providers after demo seed loads.
+    // Refresh readiness and all catalog/ABC providers after demo seed loads.
     ref.invalidate(ingredientsProvider);
     ref.invalidate(ingredientCategoriesProvider);
     ref.invalidate(productsProvider);
+    ref.invalidate(activitiesProvider);
+    ref.invalidate(resourceCostsProvider);
     await reload();
   }
 

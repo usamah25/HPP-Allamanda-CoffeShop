@@ -144,13 +144,9 @@ class _DataReadinessScreenState extends ConsumerState<DataReadinessScreen> {
     return switch (stepKey) {
       'bahan' => AppRoutes.bahan,
       'menu' || 'resep' => AppRoutes.resep,
-      'aktivitas' ||
-      'sumber_daya' ||
-      'alokasi' ||
-      'kapasitas' ||
-      'pemakaian' ||
-      'volume' =>
-        AppRoutes.abc,
+      'aktivitas' => AppRoutes.activities,
+      'sumber_daya' || 'alokasi' => AppRoutes.resourceCosts,
+      'kapasitas' || 'pemakaian' || 'volume' => AppRoutes.abc,
       _ => null,
     };
   }
