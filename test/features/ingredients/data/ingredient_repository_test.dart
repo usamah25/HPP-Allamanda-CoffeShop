@@ -110,6 +110,28 @@ void main() {
           ),
         ),
       );
+
+      // D-19: Estimasi inputs also require non-blank source_note at UI & repository layers
+      expect(
+        () => SupabaseIngredientRepository.buildWritePayload(
+          IngredientInput(
+            name: 'Kopi',
+            purchasePrice: Decimal.parse('300000'),
+            purchaseQtyInput: Decimal.one,
+            purchaseUnit: InputUnit.kg,
+            wastePct: Decimal.zero,
+            isEstimate: true,
+            sourceNote: '   ',
+          ),
+        ),
+        throwsA(
+          isA<ValidationFailure>().having(
+            (f) => f.message,
+            'message',
+            contains('Catatan sumber wajib diisi'),
+          ),
+        ),
+      );
     });
   });
 

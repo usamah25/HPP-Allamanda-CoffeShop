@@ -310,6 +310,18 @@ abstract final class AppErrorMapper {
     if (message.contains('tidak boleh diubah')) {
       return 'Riwayat perhitungan bersifat permanen. Lakukan perhitungan baru untuk menyimpan perubahan.';
     }
+    if (message.contains('Aktivitas tidak boleh dobel')) {
+      return 'Pilih aktivitas yang berbeda pada setiap baris alokasi.';
+    }
+    if (message.contains('Workspace tidak kosong')) {
+      return 'Data contoh FX-01 hanya dapat dimuat ke workspace yang belum memiliki data.';
+    }
+    if (message.contains('Periode harus tanggal 1 bulan')) {
+      return 'Pilih periode bulan yang valid lalu coba kembali.';
+    }
+    if (message.contains('Biaya sumber daya tidak ditemukan')) {
+      return 'Muat ulang daftar biaya sumber daya lalu coba lagi.';
+    }
     return null;
   }
 }
