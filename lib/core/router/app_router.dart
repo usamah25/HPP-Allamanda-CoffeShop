@@ -20,8 +20,8 @@ import 'package:allamanda_hpp/features/products/presentation/product_form_screen
 import 'package:allamanda_hpp/features/products/presentation/products_screen.dart';
 import 'package:allamanda_hpp/features/readiness/presentation/data_readiness_screen.dart';
 import 'package:allamanda_hpp/features/recipes/presentation/recipe_editor_screen.dart';
+import 'package:allamanda_hpp/features/reconciliation/presentation/period_reconciliation_screen.dart';
 import 'package:allamanda_hpp/features/shell/presentation/app_shell.dart';
-import 'package:allamanda_hpp/features/shell/presentation/tab_placeholder_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -273,15 +273,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: AppRoutes.laporan,
-                builder: (context, state) => const TabPlaceholderScreen(
-                  titlePrefix: 'Laporan ',
-                  titleAccent: 'HPP',
-                  icon: Icons.bar_chart_outlined,
-                  emptyTitle: 'Modul Riwayat & Rekonsiliasi',
-                  description:
-                      'Rekonsiliasi kapasitas, riwayat perhitungan immutable, '
-                      'dan ekspor laporan akan hadir di FASE 5–6.',
-                ),
+                builder: (context, state) => const PeriodReconciliationScreen(),
               ),
             ],
           ),
