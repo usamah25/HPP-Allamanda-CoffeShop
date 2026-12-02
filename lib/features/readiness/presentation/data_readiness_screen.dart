@@ -320,15 +320,10 @@ class _DataReadinessScreenState extends ConsumerState<DataReadinessScreen> {
               PrimaryButton(
                 key: const Key('readiness_calculate_button'),
                 label: readiness.ready
-                    ? 'Data Siap — Hitung HPP (FASE 5)'
+                    ? 'Data Siap — Hitung HPP'
                     : 'Hitung HPP Dikunci (Lengkapi Data)',
                 onPressed: readiness.ready
-                    ? () {
-                        setState(() {
-                          _infoMessage =
-                              'Seluruh syarat data sudah lengkap. Layar Hitung HPP (US-502) akan dibuka pada FASE 5.';
-                        });
-                      }
+                    ? () => context.push(AppRoutes.hppCalculation())
                     : null,
               ),
             ],

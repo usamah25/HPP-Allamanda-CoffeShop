@@ -25,6 +25,12 @@ Status: `ASUMSI` (dipakai sampai klien menjawab), `FINAL` (sudah dikonfirmasi). 
 | D-18 | Konteks proyek tugas kuliah: "klien" adalah karyawan (bukan pemilik) dan tidak mau mengisi Excel; seluruh masukan diisi langsung lewat aplikasi secara bertahap dan dinamis. Konsekuensi: (1) alur input terpandu untuk non-akuntan dengan pesan jelas & nilai awal masuk akal; (2) hitung HPP dikunci sampai data lengkap (`data_readiness` readiness gate); (3) angka perkiraan boleh dimasukkan dengan `is_estimate = true` beserta `source_note` dan aplikasi menampilkan porsi masukan yang masih estimasi; (4) template Excel (`docs/templates`) hanya alat bantu pengembang, bukan alat klien | FINAL (konfirmasi pemilik proyek, GATE 3) |
 | D-19 | Keterbatasan disengaja: constraint DB `0002` tidak memaksa `source_note` pada baris `is_estimate = true` demi menjaga kompatibilitas berkas beku `golden_abc.sql`. Kewajiban `source_note` untuk seluruh input baru (termasuk estimasi) ditegakkan di UI & repository Flutter (dengan chip saran cepat), sementara `data_readiness` melaporkan jumlah masukan tanpa catatan sumber secara transparan | FINAL (konfirmasi pemilik proyek, GATE 3.5) |
 
+## Keputusan teknis FASE 5 (detail: `docs/10-FASE5-PLAN.md`)
+| ID | Keputusan | Status |
+|---|---|---|
+| D-20 | Hasil RPC `hpp_calculate` / `period_reconciliation` (jsonb) hanya untuk tampilan. `postgrest` mendekode angka JSON berpecahan menjadi `double` sebelum kode aplikasi berjalan (diverifikasi di `test/core/json/jsonb_precision_test.dart`), sehingga presisi `NUMERIC` tidak terjamin. Hasil tidak dipakai untuk perhitungan, tidak dikirim balik, tidak disimpan; perhitungan dan riwayat tetap di PostgreSQL `NUMERIC`. Tidak ada migrasi wrapper | FINAL (konfirmasi pemilik proyek, GATE 4) |
+| D-21 | Validasi FX-02 memisahkan tiga toleransi: Tingkat 1 oracle↔PostgreSQL `≤ Rp0,000001` dan identitas `resource_total = allocated_total + unallocated_total`, `allocated_total = absorbed_total + unused_total`; Tingkat 2 Excel template `≤ Rp1`; Tingkat 3 bisnis/lapangan | Tingkat 1–2 FINAL (konfirmasi pemilik proyek, GATE 4); toleransi Tingkat 3 (`≤ 5%`, ideal `≤ 1–2%`) **ASUMSI** sampai Q-21 dijawab |
+
 ## Pertanyaan PRD §8 (dengan asumsi sementara)
 | ID | Pertanyaan | Asumsi sementara |
 |---|---|---|
