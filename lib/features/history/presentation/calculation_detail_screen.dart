@@ -3,14 +3,20 @@ import 'package:allamanda_hpp/core/formatters/currency_formatter.dart';
 import 'package:allamanda_hpp/core/period/period_provider.dart';
 import 'package:allamanda_hpp/core/theme/app_colors.dart';
 import 'package:allamanda_hpp/core/widgets/accent_title.dart';
+import 'package:allamanda_hpp/core/widgets/app_buttons.dart';
 import 'package:allamanda_hpp/core/widgets/bracket_card.dart';
 import 'package:allamanda_hpp/core/widgets/editorial_primitives.dart';
 import 'package:allamanda_hpp/core/widgets/state_views.dart';
 import 'package:allamanda_hpp/core/widgets/status_badge.dart';
+import 'package:allamanda_hpp/features/auth/presentation/auth_providers.dart';
 import 'package:allamanda_hpp/features/calculation/presentation/hpp_calculation_screen.dart';
 import 'package:allamanda_hpp/features/history/domain/calculation_history_models.dart';
 import 'package:allamanda_hpp/features/history/presentation/calculation_history_tab.dart';
 import 'package:allamanda_hpp/features/history/presentation/history_providers.dart';
+import 'package:allamanda_hpp/features/reports/data/excel_report_builder.dart';
+import 'package:allamanda_hpp/features/reports/data/pdf_report_builder.dart';
+import 'package:allamanda_hpp/features/reports/data/report_filename.dart';
+import 'package:allamanda_hpp/features/reports/presentation/report_export_providers.dart';
 import 'package:decimal/decimal.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -289,13 +295,148 @@ class _CalculationDetailBody extends StatelessWidget {
               showDivider: i < record.overheadLines.length - 1,
             ),
         ],
-        const SizedBox(height: 20),
+        const SizedBox(height: 22),
+        _SnapshotExportCard(record: record),
+        const SizedBox(height: 16),
         Text(
           'Catatan: Snapshot ini disimpan oleh server PostgreSQL dan dikunci permanen. '
           'Angka tidak dapat diubah maupun dihapus agar jejak audit tetap utuh.',
           style: theme.textTheme.bodySmall,
         ),
       ],
+    );
+  }
+}
+
+class _SnapshotExportCard extends ConsumerStatefulWidget {
+  const _SnapshotExportCard({required this.record});
+
+  final CalculationRecord record;
+
+  @override
+  ConsumerState<_SnapshotExportCard> createState() =>
+      _SnapshotExportCardState();
+}
+
+class _SnapshotExportCardState extends ConsumerState<_SnapshotExportCard> {
+  String? _busyKind;
+  String? _successMessage;
+  AppFailure? _error;
+
+  Future<void> _export(String kind) async {
+    if (_busyKind != null) return;
+    setState(() {
+      _busyKind = kind;
+      _successMessage = null;
+      _error = null;
+    });
+
+    try {
+      final workspaceName =
+          ref.read(activeWorkspaceProvider)?.name ?? 'Allamanda Kopi Bintaro';
+      final exporter = ref.read(reportFileExporterProvider);
+
+      if (kind == 'pdf') {
+        final filename = buildSingleSnapshotFilename(
+          productName: widget.record.productName,
+          period: widget.record.period,
+          extension: 'pdf',
+        );
+        final bytes = await PdfReportBuilder.buildSingleSnapshotPdf(
+          workspaceName: workspaceName,
+          record: widget.record,
+        );
+        await exporter.exportPdf(bytes: bytes, filename: filename);
+        if (!mounted) return;
+        setState(() => _successMessage = 'PDF rincian siap: $filename');
+      } else {
+        final filename = buildSingleSnapshotFilename(
+          productName: widget.record.productName,
+          period: widget.record.period,
+          extension: 'xlsx',
+        );
+        final bytes = ExcelReportBuilder.buildSingleSnapshotExcel(
+          workspaceName: workspaceName,
+          record: widget.record,
+        );
+        await exporter.exportExcel(bytes: bytes, filename: filename);
+        if (!mounted) return;
+        setState(() => _successMessage = 'Excel rincian siap: $filename');
+      }
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _error = AppErrorMapper.map(error));
+    } finally {
+      if (mounted) {
+        setState(() => _busyKind = null);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      key: const Key('snapshot_export_card'),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: AppColors.line),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SectionMicroLabel('Ekspor lembar rincian snapshot'),
+          const SizedBox(height: 4),
+          Text(
+            'Bagikan atau simpan rincian bahan baku, aktivitas ABC, dan harga jual '
+            'snapshot ini dalam format PDF atau Excel (.xlsx).',
+            style: theme.textTheme.bodySmall,
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: PrimaryButton(
+                  key: const Key('export_snapshot_pdf_button'),
+                  label: _busyKind == 'pdf' ? 'Menyiapkan...' : 'Ekspor PDF',
+                  icon: Icons.picture_as_pdf_outlined,
+                  isLoading: _busyKind == 'pdf',
+                  onPressed: _busyKind == null ? () => _export('pdf') : null,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: SecondaryButton(
+                  key: const Key('export_snapshot_excel_button'),
+                  label: _busyKind == 'excel' ? 'Menyiapkan...' : 'Ekspor Excel',
+                  onPressed: _busyKind == null ? () => _export('excel') : null,
+                ),
+              ),
+            ],
+          ),
+          if (_error != null) ...[
+            const SizedBox(height: 10),
+            InlineErrorBanner(
+              key: const Key('export_snapshot_error'),
+              message: _error!.message,
+              actionHint: _error!.actionHint,
+            ),
+          ],
+          if (_successMessage != null) ...[
+            const SizedBox(height: 10),
+            Text(
+              _successMessage!,
+              key: const Key('export_snapshot_success'),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: AppColors.success,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

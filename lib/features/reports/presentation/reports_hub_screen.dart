@@ -3,6 +3,7 @@ import 'package:allamanda_hpp/core/widgets/accent_title.dart';
 import 'package:allamanda_hpp/features/history/presentation/calculation_history_tab.dart';
 import 'package:allamanda_hpp/features/reconciliation/presentation/period_reconciliation_screen.dart';
 import 'package:allamanda_hpp/features/reports/presentation/cost_trends_tab.dart';
+import 'package:allamanda_hpp/features/reports/presentation/period_export_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -107,7 +108,13 @@ class _ReportsHubScreenState extends ConsumerState<ReportsHubScreen> {
             ReportsHubTab.reconciliation =>
               const PeriodReconciliationScreen(embedded: true),
             ReportsHubTab.history => const CalculationHistoryTab(),
-            ReportsHubTab.analytics => const CostTrendsTab(),
+            ReportsHubTab.analytics => CostTrendsTab(
+                exportSectionBuilder: (context, period, periodRecords) =>
+                    PeriodExportCard(
+                  period: period,
+                  periodRecords: periodRecords,
+                ),
+              ),
           },
         ),
       ],
