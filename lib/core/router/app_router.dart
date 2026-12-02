@@ -1,7 +1,12 @@
+import 'package:allamanda_hpp/features/activities/presentation/activities_screen.dart';
 import 'package:allamanda_hpp/features/auth/presentation/auth_providers.dart';
 import 'package:allamanda_hpp/features/auth/presentation/create_workspace_screen.dart';
 import 'package:allamanda_hpp/features/auth/presentation/login_screen.dart';
 import 'package:allamanda_hpp/features/auth/presentation/workspace_gate_screen.dart';
+import 'package:allamanda_hpp/features/costs/presentation/abc_hub_screen.dart';
+import 'package:allamanda_hpp/features/costs/presentation/resource_allocation_screen.dart';
+import 'package:allamanda_hpp/features/costs/presentation/resource_cost_form_screen.dart';
+import 'package:allamanda_hpp/features/costs/presentation/resource_costs_screen.dart';
 import 'package:allamanda_hpp/features/ingredients/presentation/ingredient_categories_screen.dart';
 import 'package:allamanda_hpp/features/ingredients/presentation/ingredient_detail_screen.dart';
 import 'package:allamanda_hpp/features/ingredients/presentation/ingredient_form_screen.dart';
@@ -33,6 +38,14 @@ abstract final class AppRoutes {
   static String productEdit(String id) => '/resep/menu/$id/edit';
   static String productRecipe(String id) => '/resep/menu/$id/resep';
   static const String abc = '/abc';
+  static const String activities = '/abc/aktivitas';
+  static const String resourceCosts = '/abc/sumber-daya';
+  static const String resourceCostCreate = '/abc/sumber-daya/baru';
+  static String resourceCostEdit(String id) => '/abc/sumber-daya/$id/edit';
+  static String resourceCostAllocate(String id) => '/abc/sumber-daya/$id/alokasi';
+  static const String activityCapacity = '/abc/kapasitas';
+  static const String productActivityUsage = '/abc/pemakaian';
+  static const String productionVolumes = '/abc/volume';
   static const String laporan = '/laporan';
 }
 
@@ -194,15 +207,36 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: AppRoutes.abc,
-                builder: (context, state) => const TabPlaceholderScreen(
-                  titlePrefix: 'Biaya ',
-                  titleAccent: 'ABC',
-                  icon: Icons.tune_outlined,
-                  emptyTitle: 'Modul Aktivitas & Alokasi Biaya',
-                  description:
-                      'Input biaya sumber daya bulanan, alokasi tepat 100%, '
-                      'kapasitas driver, dan volume produksi akan hadir di FASE 4.',
-                ),
+                builder: (context, state) => const AbcHubScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'aktivitas',
+                    builder: (context, state) => const ActivitiesScreen(),
+                  ),
+                  GoRoute(
+                    path: 'sumber-daya',
+                    builder: (context, state) => const ResourceCostsScreen(),
+                    routes: [
+                      GoRoute(
+                        path: 'baru',
+                        builder: (context, state) =>
+                            const ResourceCostFormScreen(),
+                      ),
+                      GoRoute(
+                        path: ':id/edit',
+                        builder: (context, state) => ResourceCostFormScreen(
+                          costId: state.pathParameters['id']!,
+                        ),
+                      ),
+                      GoRoute(
+                        path: ':id/alokasi',
+                        builder: (context, state) => ResourceAllocationScreen(
+                          resourceCostId: state.pathParameters['id']!,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ],
           ),
