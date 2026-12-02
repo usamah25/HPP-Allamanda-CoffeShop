@@ -15,6 +15,8 @@ import 'package:allamanda_hpp/features/auth/domain/auth_models.dart';
 import 'package:allamanda_hpp/features/auth/presentation/auth_providers.dart';
 import 'package:allamanda_hpp/features/calculation/domain/calculation_models.dart';
 import 'package:allamanda_hpp/features/calculation/presentation/calculation_providers.dart';
+import 'package:allamanda_hpp/features/history/domain/calculation_history_models.dart';
+import 'package:allamanda_hpp/features/history/presentation/history_providers.dart';
 import 'package:allamanda_hpp/features/pricing/domain/pricing_math.dart';
 import 'package:allamanda_hpp/features/pricing/domain/pricing_models.dart';
 import 'package:allamanda_hpp/features/products/domain/product_models.dart';
@@ -46,6 +48,9 @@ class _PricingScreenState extends ConsumerState<PricingScreen> {
   );
   bool _isUpdatingStep = false;
   AppFailure? _stepError;
+  bool _isSaving = false;
+  AppFailure? _saveError;
+  String? _lastSavedCalculationId;
 
   @override
   void dispose() {
@@ -57,8 +62,8 @@ class _PricingScreenState extends ConsumerState<PricingScreen> {
     if (next == _method) return;
     setState(() {
       _method = next;
-      // If switching to margin while current value >= 100, keep value visible so user sees explicit validation,
-      // OR clamp only when user explicitly moves the slider.
+      _saveError = null;
+      _lastSavedCalculationId = null;
     });
   }
 
@@ -71,7 +76,89 @@ class _PricingScreenState extends ConsumerState<PricingScreen> {
         selection: TextSelection.collapsed(offset: formatted.length),
       );
     }
-    setState(() {});
+    setState(() {
+      _saveError = null;
+      _lastSavedCalculationId = null;
+    });
+  }
+
+  Future<void> _saveToHistory({
+    required Product product,
+    required DateTime period,
+    required PriceSuggestion suggestion,
+  }) async {
+    if (_isSaving) return;
+
+    // P6-06: detect identical outcome against latest saved revision in same period.
+    final existing = ref.read(periodCalculationsProvider).asData?.value ??
+        const <CalculationRecord>[];
+    final sameProduct = existing
+        .where((r) => r.productId == product.id)
+        .toList(growable: false);
+    if (sameProduct.isNotEmpty) {
+      final latest = sameProduct.first;
+      if (latest.matchesOutcome(
+        unitCost: suggestion.unitCost,
+        method: suggestion.method,
+        percent: suggestion.percent,
+        suggestedPrice: suggestion.suggestedPrice,
+      )) {
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            key: const Key('pricing_duplicate_dialog'),
+            title: const Text('Simpan revisi identik?'),
+            content: Text(
+              'Hasil HPP (${_rp(suggestion.unitCost)}) dan harga jual '
+              '(${_rp(suggestion.suggestedPrice)}) untuk ${product.name} pada '
+              '${formatPeriodIndonesian(period)} sama persis dengan riwayat terakhir.\n\n'
+              'Riwayat lama tetap terkunci permanen dan baris revisi baru akan ditambahkan.',
+            ),
+            actions: [
+              TextButton(
+                key: const Key('pricing_duplicate_cancel'),
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: const Text('Batal'),
+              ),
+              TextButton(
+                key: const Key('pricing_duplicate_confirm'),
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                child: const Text('Tetap Simpan'),
+              ),
+            ],
+          ),
+        );
+        if (confirmed != true) return;
+      }
+    }
+
+    setState(() {
+      _isSaving = true;
+      _saveError = null;
+      _lastSavedCalculationId = null;
+    });
+
+    try {
+      final newId = await ref
+          .read(calculationHistoryRepositoryProvider)
+          .saveCalculation(
+            productId: product.id,
+            period: period,
+            method: suggestion.method,
+            percent: suggestion.percent,
+          );
+      ref.invalidate(periodCalculationsProvider);
+      ref.invalidate(allCalculationsProvider);
+      if (!mounted) return;
+      setState(() => _lastSavedCalculationId = newId);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _saveError = AppErrorMapper.map(error));
+    } finally {
+      if (mounted) {
+        setState(() => _isSaving = false);
+      }
+    }
   }
 
   Future<void> _updateWorkspaceRoundingStep(
@@ -164,15 +251,30 @@ class _PricingScreenState extends ConsumerState<PricingScreen> {
                 percentController: _percentController,
                 isUpdatingStep: _isUpdatingStep,
                 stepError: _stepError,
-                onProductChanged: (id) => setState(() => _selectedProductId = id),
+                isSaving: _isSaving,
+                saveError: _saveError,
+                lastSavedCalculationId: _lastSavedCalculationId,
+                onProductChanged: (id) => setState(() {
+                  _selectedProductId = id;
+                  _saveError = null;
+                  _lastSavedCalculationId = null;
+                }),
                 onMethodChanged: _setMethod,
-                onPercentChanged: (_) => setState(() {}),
+                onPercentChanged: (_) => setState(() {
+                  _saveError = null;
+                  _lastSavedCalculationId = null;
+                }),
                 onSliderChanged: _setPercentFromSlider,
                 onStepSelected: (step) {
                   if (workspace != null) {
                     _updateWorkspaceRoundingStep(workspace, step);
                   }
                 },
+                onSavePressed: (suggestion) => _saveToHistory(
+                  product: product,
+                  period: period,
+                  suggestion: suggestion,
+                ),
               );
             },
           ),
@@ -192,11 +294,15 @@ class _PricingBody extends ConsumerWidget {
     required this.percentController,
     required this.isUpdatingStep,
     required this.stepError,
+    required this.isSaving,
+    required this.saveError,
+    required this.lastSavedCalculationId,
     required this.onProductChanged,
     required this.onMethodChanged,
     required this.onPercentChanged,
     required this.onSliderChanged,
     required this.onStepSelected,
+    required this.onSavePressed,
   });
 
   final List<Product> products;
@@ -207,14 +313,20 @@ class _PricingBody extends ConsumerWidget {
   final TextEditingController percentController;
   final bool isUpdatingStep;
   final AppFailure? stepError;
+  final bool isSaving;
+  final AppFailure? saveError;
+  final String? lastSavedCalculationId;
   final ValueChanged<String> onProductChanged;
   final ValueChanged<PricingMethod> onMethodChanged;
   final ValueChanged<String> onPercentChanged;
   final ValueChanged<double> onSliderChanged;
   final ValueChanged<int> onStepSelected;
+  final ValueChanged<PriceSuggestion> onSavePressed;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Keep period history warm so duplicate-outcome detection (P6-06) has current rows.
+    ref.watch(periodCalculationsProvider);
     final hppAsync = ref.watch(
       hppCalculationProvider((productId: product.id, period: period)),
     );
@@ -265,10 +377,14 @@ class _PricingBody extends ConsumerWidget {
             percentController: percentController,
             isUpdatingStep: isUpdatingStep,
             stepError: stepError,
+            isSaving: isSaving,
+            saveError: saveError,
+            lastSavedCalculationId: lastSavedCalculationId,
             onMethodChanged: onMethodChanged,
             onPercentChanged: onPercentChanged,
             onSliderChanged: onSliderChanged,
             onStepSelected: onStepSelected,
+            onSavePressed: onSavePressed,
           ),
         ),
       ],
@@ -307,10 +423,14 @@ class _PricingCalculatorView extends StatelessWidget {
     required this.percentController,
     required this.isUpdatingStep,
     required this.stepError,
+    required this.isSaving,
+    required this.saveError,
+    required this.lastSavedCalculationId,
     required this.onMethodChanged,
     required this.onPercentChanged,
     required this.onSliderChanged,
     required this.onStepSelected,
+    required this.onSavePressed,
   });
 
   final HppResult hpp;
@@ -320,10 +440,14 @@ class _PricingCalculatorView extends StatelessWidget {
   final TextEditingController percentController;
   final bool isUpdatingStep;
   final AppFailure? stepError;
+  final bool isSaving;
+  final AppFailure? saveError;
+  final String? lastSavedCalculationId;
   final ValueChanged<PricingMethod> onMethodChanged;
   final ValueChanged<String> onPercentChanged;
   final ValueChanged<double> onSliderChanged;
   final ValueChanged<int> onStepSelected;
+  final ValueChanged<PriceSuggestion> onSavePressed;
 
   @override
   Widget build(BuildContext context) {
@@ -623,6 +747,68 @@ class _PricingCalculatorView extends StatelessWidget {
               key: const Key('pricing_formula_sentence'),
               style: theme.textTheme.bodySmall?.copyWith(color: AppColors.ink),
             ),
+          ),
+          const SizedBox(height: 18),
+          if (saveError != null) ...[
+            InlineErrorBanner(
+              key: const Key('pricing_save_error_banner'),
+              message: saveError!.message,
+              actionHint: saveError!.actionHint,
+            ),
+            const SizedBox(height: 12),
+          ],
+          if (lastSavedCalculationId != null) ...[
+            Container(
+              key: const Key('pricing_saved_banner'),
+              width: double.infinity,
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: AppColors.successSurface,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: AppColors.success.withValues(alpha: 0.35),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Riwayat HPP tersimpan permanen di server.',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      color: AppColors.success,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Snapshot ini terkunci dan tidak akan berubah meskipun harga bahan berubah nanti.',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: AppColors.ink,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  SecondaryButton(
+                    key: const Key('pricing_open_saved_detail'),
+                    label: 'Lihat Detail Riwayat',
+                    onPressed: () => context.push(
+                      AppRoutes.calculationDetail(lastSavedCalculationId!),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
+          PrimaryButton(
+            key: const Key('pricing_save_button'),
+            label: isSaving ? 'Menyimpan ke Server...' : 'Simpan ke Riwayat',
+            icon: Icons.lock_outline,
+            isLoading: isSaving,
+            onPressed: isSaving ? null : () => onSavePressed(suggestion!),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Server akan menghitung ulang HPP dan harga jual secara resmi lalu mengunci hasilnya sebagai riwayat permanen.',
+            style: theme.textTheme.bodySmall,
           ),
         ],
       ],

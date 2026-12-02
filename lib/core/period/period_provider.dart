@@ -29,10 +29,42 @@ String formatPeriodSql(DateTime dt) {
   return '$year-$month-01';
 }
 
+/// Short Indonesian month names for compact timestamps and chart axes.
+const List<String> _indonesianMonthsShort = <String>[
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'Mei',
+  'Jun',
+  'Jul',
+  'Agu',
+  'Sep',
+  'Okt',
+  'Nov',
+  'Des',
+];
+
 /// Formats a normalized period for Indonesian UI, e.g. `Desember 2026`.
 String formatPeriodIndonesian(DateTime dt) {
   final normalized = normalizePeriod(dt);
   return '${_indonesianMonths[normalized.month - 1]} ${normalized.year}';
+}
+
+/// Formats a normalized period compactly for chart axes, e.g. `Des 26`.
+String formatPeriodShortIndonesian(DateTime dt) {
+  final normalized = normalizePeriod(dt);
+  final yr = (normalized.year % 100).toString().padLeft(2, '0');
+  return '${_indonesianMonthsShort[normalized.month - 1]} $yr';
+}
+
+/// Formats a local timestamp cleanly without locale initialization dependencies,
+/// e.g. `2 Des 2026, 15:20`.
+String formatTimestampIndonesian(DateTime dt) {
+  final local = dt.toLocal();
+  final hh = local.hour.toString().padLeft(2, '0');
+  final mm = local.minute.toString().padLeft(2, '0');
+  return '${local.day} ${_indonesianMonthsShort[local.month - 1]} ${local.year}, $hh:$mm';
 }
 
 /// Shared selected accounting period across Beranda (Readiness) and ABC screens.

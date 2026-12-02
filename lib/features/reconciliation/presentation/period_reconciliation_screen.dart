@@ -25,7 +25,13 @@ import 'package:go_router/go_router.dart';
 /// Structured modularly so FASE 6 can add Riwayat & Ekspor PDF/Excel sections
 /// under `/laporan` without breaking navigation.
 class PeriodReconciliationScreen extends ConsumerWidget {
-  const PeriodReconciliationScreen({super.key});
+  const PeriodReconciliationScreen({
+    super.key,
+    this.embedded = false,
+  });
+
+  /// When embedded inside [ReportsHubScreen], omits the outer title and FASE 6 placeholder strip.
+  final bool embedded;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -41,32 +47,41 @@ class PeriodReconciliationScreen extends ConsumerWidget {
         ref.invalidate(dataReadinessProvider);
       },
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+        padding: EdgeInsets.fromLTRB(20, embedded ? 12 : 16, 20, 28),
         children: [
-          const AccentTitle(prefix: 'Laporan ', accentWord: 'Rekonsiliasi'),
-          const SizedBox(height: 4),
-          Text(
-            'Audit aliran biaya operasional periode ini: setiap rupiah terlacak '
-            'sebagai terserap menu, kapasitas menganggur, atau belum dialokasikan.',
-            style: theme.textTheme.bodySmall,
-          ),
-          const SizedBox(height: 10),
-          // Modular report section strip prepared for FASE 6 expansion
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              const StatusBadge(
-                label: 'Rekonsiliasi',
-                foregroundColor: AppColors.background,
-                backgroundColor: AppColors.ink,
-                borderColor: AppColors.ink,
-              ),
-              StatusBadge.inactive(label: 'Riwayat & Ekspor (FASE 6)'),
-              StatusBadge.active(label: mode.label),
-            ],
-          ),
-          const SizedBox(height: 14),
+          if (!embedded) ...[
+            const AccentTitle(prefix: 'Laporan ', accentWord: 'Rekonsiliasi'),
+            const SizedBox(height: 4),
+            Text(
+              'Audit aliran biaya operasional periode ini: setiap rupiah terlacak '
+              'sebagai terserap menu, kapasitas menganggur, atau belum dialokasikan.',
+              style: theme.textTheme.bodySmall,
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                const StatusBadge(
+                  label: 'Rekonsiliasi',
+                  foregroundColor: AppColors.background,
+                  backgroundColor: AppColors.ink,
+                  borderColor: AppColors.ink,
+                ),
+                StatusBadge.active(label: mode.label),
+              ],
+            ),
+            const SizedBox(height: 14),
+          ] else ...[
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                StatusBadge.active(label: mode.label),
+              ],
+            ),
+            const SizedBox(height: 10),
+          ],
           const PeriodSelectorBar(),
           const SizedBox(height: 16),
           reconAsync.when(

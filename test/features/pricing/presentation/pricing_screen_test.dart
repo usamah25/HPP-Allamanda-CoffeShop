@@ -6,6 +6,10 @@ import 'package:allamanda_hpp/features/calculation/data/calculation_repository.d
 import 'package:allamanda_hpp/features/calculation/domain/calculation_models.dart';
 import 'package:allamanda_hpp/features/calculation/presentation/calculation_providers.dart';
 import 'package:allamanda_hpp/features/calculation/presentation/hpp_calculation_screen.dart';
+import 'package:allamanda_hpp/features/history/data/calculation_history_repository.dart';
+import 'package:allamanda_hpp/features/history/domain/calculation_history_models.dart';
+import 'package:allamanda_hpp/features/history/presentation/history_providers.dart';
+import 'package:allamanda_hpp/features/pricing/domain/pricing_models.dart';
 import 'package:allamanda_hpp/features/pricing/presentation/pricing_screen.dart';
 import 'package:allamanda_hpp/features/products/data/product_repository.dart';
 import 'package:allamanda_hpp/features/products/domain/product_models.dart';
@@ -101,6 +105,28 @@ class _StubCalcRepo implements CalculationRepository {
   }
 }
 
+class _EmptyHistoryRepo implements CalculationHistoryRepository {
+  @override
+  Future<CalculationRecord> getCalculation({required String id}) =>
+      throw UnimplementedError();
+
+  @override
+  Future<List<CalculationRecord>> listCalculations({
+    required String workspaceId,
+    DateTime? period,
+    String? productId,
+    int limit = 200,
+  }) async => const [];
+
+  @override
+  Future<String> saveCalculation({
+    required String productId,
+    required DateTime period,
+    required PricingMethod method,
+    required Decimal percent,
+  }) async => 'calc-stub';
+}
+
 Future<void> _pumpPricing(
   WidgetTester tester, {
   required _StubWorkspaceRepo workspaceRepo,
@@ -136,6 +162,9 @@ Future<void> _pumpPricing(
         workspaceRepositoryProvider.overrideWithValue(workspaceRepo),
         productRepositoryProvider.overrideWithValue(_StubProductRepo()),
         calculationRepositoryProvider.overrideWithValue(_StubCalcRepo()),
+        calculationHistoryRepositoryProvider.overrideWithValue(
+          _EmptyHistoryRepo(),
+        ),
         readinessRepositoryProvider.overrideWithValue(StubReadinessRepository()),
       ],
       child: MaterialApp.router(
