@@ -10,6 +10,7 @@ import 'package:allamanda_hpp/features/ingredients/presentation/ingredient_provi
 import 'package:allamanda_hpp/features/products/presentation/product_providers.dart';
 import 'package:allamanda_hpp/features/readiness/data/readiness_repository.dart';
 import 'package:allamanda_hpp/features/readiness/domain/readiness_models.dart';
+import 'package:allamanda_hpp/features/reconciliation/presentation/reconciliation_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 final readinessRepositoryProvider = Provider<ReadinessRepository>((ref) {
@@ -69,6 +70,7 @@ class DataReadinessController extends AsyncNotifier<DataReadiness> {
     ref.invalidate(activityCapacitiesProvider);
     ref.invalidate(productUsagesProvider);
     ref.invalidate(productionVolumesProvider);
+    ref.invalidate(periodReconciliationProvider);
     await reload();
   }
 

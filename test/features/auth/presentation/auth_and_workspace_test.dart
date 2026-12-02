@@ -22,6 +22,10 @@ import 'package:allamanda_hpp/features/products/data/product_repository.dart';
 import 'package:allamanda_hpp/features/products/domain/product_models.dart';
 import 'package:allamanda_hpp/features/products/presentation/product_providers.dart';
 import 'package:allamanda_hpp/features/readiness/presentation/readiness_providers.dart';
+import 'package:allamanda_hpp/features/reconciliation/data/reconciliation_repository.dart';
+import 'package:allamanda_hpp/features/reconciliation/domain/reconciliation_models.dart';
+import 'package:allamanda_hpp/features/reconciliation/presentation/reconciliation_providers.dart';
+import 'package:decimal/decimal.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -359,6 +363,23 @@ class _EmptyAbcInputRepo implements AbcInputRepository {
       throw UnimplementedError();
 }
 
+class _EmptyReconciliationRepo implements ReconciliationRepository {
+  @override
+  Future<PeriodReconciliation> getReconciliation({
+    required String workspaceId,
+    required DateTime period,
+  }) async =>
+      PeriodReconciliation(
+        period: period,
+        resourceTotal: Decimal.zero,
+        allocatedTotal: Decimal.zero,
+        unallocatedTotal: Decimal.zero,
+        absorbedTotal: Decimal.zero,
+        unusedTotal: Decimal.zero,
+        activities: const [],
+      );
+}
+
 void main() {
   group('Auth & Workspace Flow (US-201, US-202, 5-tab Shell)', () {
     testWidgets('unauthenticated user is redirected to LoginScreen and validates inputs', (
@@ -456,6 +477,8 @@ void main() {
               activityRepositoryProvider.overrideWithValue(_EmptyActivityRepo()),
               costRepositoryProvider.overrideWithValue(_EmptyCostRepo()),
               abcInputRepositoryProvider.overrideWithValue(_EmptyAbcInputRepo()),
+              reconciliationRepositoryProvider
+                  .overrideWithValue(_EmptyReconciliationRepo()),
             ],
             child: const AllamandaApp(useGoogleFonts: false),
           ),
@@ -512,6 +535,10 @@ void main() {
         await tester.tap(find.byKey(const Key('nav_tab_abc')));
         await tester.pumpAndSettle();
         expect(find.text('Tahap 1 — Sumber Daya ke Aktivitas'), findsOneWidget);
+
+        await tester.tap(find.byKey(const Key('nav_tab_laporan')));
+        await tester.pumpAndSettle();
+        expect(find.text('Belum ada data biaya periode ini'), findsOneWidget);
 
         // Step 3: Logout via AppBar button + confirmation dialog
         await tester.tap(find.byKey(const Key('shell_logout_button')));

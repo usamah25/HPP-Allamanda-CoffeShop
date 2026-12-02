@@ -29,3 +29,10 @@ Decimal parseDisplayDecimal(Object? raw, {required String field}) {
     actionHint: 'Muat ulang halaman atau hubungi pengembang bila berulang.',
   );
 }
+
+/// Nullable variant of [parseDisplayDecimal] for optional numeric `jsonb` fields
+/// (e.g., `capacity_qty` or `rate` when driver capacity/volume has not been set).
+Decimal? parseOptionalDisplayDecimal(Object? raw, {required String field}) {
+  if (raw == null) return null;
+  return parseDisplayDecimal(raw, field: field);
+}
