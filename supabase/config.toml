@@ -1,6 +1,6 @@
 # Supabase local configuration for Allamanda HPP
 # Used by `supabase start` and `supabase db reset` (local & CI).
-# Demo seed is intentionally disabled from automatic seeding (run supabase/seeds/demo_seed.sql explicitly in dev/test only).
+# Demo seed is on-demand only via RPC public.seed_demo_data() (0005_seed_demo_data.sql); auto-seeding stays disabled.
 
 project_id = "allamanda-hpp"
 

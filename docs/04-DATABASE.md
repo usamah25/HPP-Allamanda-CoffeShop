@@ -1,6 +1,6 @@
 # 04 — Database
 
-Skema lengkap: `supabase/migrations/0001_init.sql` (baseline beku), `supabase/migrations/0002_estimate_metadata.sql` (metadata Estimasi/Aktual), dan `supabase/migrations/0003_catalog_and_recipe_hardening.sql` (pengerasan katalog, riwayat harga append-only, proteksi satuan, indeks, dan batas Storage). Demo seed dipisahkan di `supabase/seeds/demo_seed.sql` dan tidak dijalankan sebagai migrasi otomatis. Dokumen ini menjelaskan niatnya.
+Skema lengkap: `supabase/migrations/0001_init.sql` (baseline beku), `supabase/migrations/0002_estimate_metadata.sql` (metadata Estimasi/Aktual), `supabase/migrations/0003_catalog_and_recipe_hardening.sql` (pengerasan katalog, riwayat harga append-only, proteksi satuan, indeks, dan batas Storage), `supabase/migrations/0004_data_entry_support.sql` (RPC dukungan input data `save_allocations`, `data_readiness`, `recipe_material_breakdown`, constraint non-blank & indeks ABC), dan `supabase/migrations/0005_seed_demo_data.sql` (auto-generated oleh `tools/gen_demo_seed.py`: RPC on-demand `seed_demo_data` untuk workspace kosong tanpa auto-insert saat migrasi). Dokumen ini menjelaskan niatnya.
 
 ## Entitas
 - **workspaces** (+ `rounding_step`, `capacity_mode`), **workspace_members**: batas data per usaha; RLS `is_member(workspace_id)`. Pembuatan workspace baru dilakukan melalui RPC `create_workspace(p_name)` yang memvalidasi autentikasi (`auth.uid()`) dan nama tidak kosong, lalu otomatis memberi peran `owner`.
@@ -11,7 +11,7 @@ Skema lengkap: `supabase/migrations/0001_init.sql` (baseline beku), `supabase/mi
 - **activity_capacity** (kapasitas driver per aktivitas per bulan, + `is_estimate`, `source_note`).
 - **product_activity_usage** (driver per batch menu, + `is_estimate`, `source_note`) dan **production_volumes** (unit per bulan; untuk rekonsiliasi dan mode absorb_all, + `is_estimate`, `source_note`).
 - **calculations**: riwayat immutable + snapshot JSONB.
-- Fungsi: `create_workspace`, `activity_rates`, `hpp_calculate`, `price_suggest`, `save_calculation`, `period_reconciliation`.
+- Fungsi: `create_workspace`, `activity_rates`, `hpp_calculate`, `price_suggest`, `save_calculation`, `period_reconciliation`, `save_allocations`, `data_readiness`, `recipe_material_breakdown`, `seed_demo_data`.
 
 ## Aturan
 - Semua tabel punya `workspace_id`; **foreign key komposit** `(workspace_id, id)` pada seluruh relasi lintas tabel mencegah data satu usaha menunjuk data usaha lain.
