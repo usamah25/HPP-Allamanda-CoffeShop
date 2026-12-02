@@ -4,6 +4,7 @@ import 'package:allamanda_hpp/core/router/app_router.dart';
 import 'package:allamanda_hpp/core/theme/app_colors.dart';
 import 'package:allamanda_hpp/core/widgets/app_buttons.dart';
 import 'package:allamanda_hpp/core/widgets/bracket_card.dart';
+import 'package:allamanda_hpp/core/widgets/editorial_primitives.dart';
 import 'package:allamanda_hpp/core/widgets/state_views.dart';
 import 'package:allamanda_hpp/core/widgets/status_badge.dart';
 import 'package:allamanda_hpp/features/products/domain/product_models.dart';
@@ -137,6 +138,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        leading: const EditorialBackButton(),
         title: const Text('Detail Menu'),
         bottom: const PreferredSize(
           preferredSize: Size.fromHeight(1),

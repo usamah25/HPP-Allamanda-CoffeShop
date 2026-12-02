@@ -1,7 +1,7 @@
 import 'package:allamanda_hpp/core/theme/app_colors.dart';
 import 'package:flutter/material.dart';
 
-/// Compact editorial status badge for Estimate/Actual and Active/Archived states.
+/// Compact editorial outlined status badge matching `.bd` in the HTML UI reference.
 class StatusBadge extends StatelessWidget {
   const StatusBadge({
     super.key,
@@ -11,33 +11,73 @@ class StatusBadge extends StatelessWidget {
     this.borderColor,
   });
 
-  factory StatusBadge.estimate({Key? key}) {
+  factory StatusBadge.estimate({Key? key, String label = 'Estimasi'}) {
     return StatusBadge(
       key: key,
-      label: 'Estimasi',
+      label: label,
       foregroundColor: AppColors.warning,
-      backgroundColor: AppColors.warningSurface,
-      borderColor: AppColors.warning.withValues(alpha: 0.35),
+      backgroundColor: AppColors.background,
+      borderColor: AppColors.warning,
     );
   }
 
-  factory StatusBadge.actual({Key? key}) {
+  factory StatusBadge.actual({Key? key, String label = 'Aktual'}) {
     return StatusBadge(
       key: key,
-      label: 'Aktual',
+      label: label,
       foregroundColor: AppColors.success,
-      backgroundColor: AppColors.successSurface,
-      borderColor: AppColors.success.withValues(alpha: 0.35),
+      backgroundColor: AppColors.background,
+      borderColor: AppColors.success,
     );
   }
 
-  factory StatusBadge.active({Key? key}) {
+  factory StatusBadge.ready({Key? key, String label = 'Siap'}) {
     return StatusBadge(
       key: key,
-      label: 'Aktif',
+      label: label,
+      foregroundColor: AppColors.success,
+      backgroundColor: AppColors.background,
+      borderColor: AppColors.success,
+    );
+  }
+
+  factory StatusBadge.missing({Key? key, String label = 'Belum lengkap'}) {
+    return StatusBadge(
+      key: key,
+      label: label,
+      foregroundColor: AppColors.danger,
+      backgroundColor: AppColors.background,
+      borderColor: AppColors.danger,
+    );
+  }
+
+  factory StatusBadge.overhead({Key? key, String label = 'Overhead'}) {
+    return StatusBadge(
+      key: key,
+      label: label,
+      foregroundColor: AppColors.accent,
+      backgroundColor: AppColors.background,
+      borderColor: AppColors.accent,
+    );
+  }
+
+  factory StatusBadge.labor({Key? key, String label = 'Tenaga Kerja'}) {
+    return StatusBadge(
+      key: key,
+      label: label,
       foregroundColor: AppColors.ink,
-      backgroundColor: AppColors.surface,
-      borderColor: AppColors.line,
+      backgroundColor: AppColors.background,
+      borderColor: AppColors.ink,
+    );
+  }
+
+  factory StatusBadge.active({Key? key, String label = 'Aktif'}) {
+    return StatusBadge(
+      key: key,
+      label: label,
+      foregroundColor: AppColors.ink,
+      backgroundColor: AppColors.background,
+      borderColor: AppColors.ink,
     );
   }
 
@@ -69,8 +109,9 @@ class StatusBadge extends StatelessWidget {
         label,
         style: Theme.of(context).textTheme.bodySmall?.copyWith(
               color: foregroundColor,
-              fontWeight: FontWeight.w500,
-              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              fontSize: 10.5,
+              height: 1.2,
             ),
       ),
     );

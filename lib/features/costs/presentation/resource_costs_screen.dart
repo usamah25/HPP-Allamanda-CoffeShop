@@ -6,6 +6,7 @@ import 'package:allamanda_hpp/core/theme/app_colors.dart';
 import 'package:allamanda_hpp/core/widgets/accent_title.dart';
 import 'package:allamanda_hpp/core/widgets/app_buttons.dart';
 import 'package:allamanda_hpp/core/widgets/bracket_card.dart';
+import 'package:allamanda_hpp/core/widgets/editorial_primitives.dart';
 import 'package:allamanda_hpp/core/widgets/state_views.dart';
 import 'package:allamanda_hpp/core/widgets/status_badge.dart';
 import 'package:allamanda_hpp/features/costs/domain/cost_models.dart';
@@ -79,6 +80,7 @@ class _ResourceCostsScreenState extends ConsumerState<ResourceCostsScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        leading: const EditorialBackButton(),
         title: const Text('Biaya Sumber Daya'),
         bottom: const PreferredSize(
           preferredSize: Size.fromHeight(1),
@@ -89,18 +91,18 @@ class _ResourceCostsScreenState extends ConsumerState<ResourceCostsScreen> {
         color: AppColors.accent,
         onRefresh: () => ref.read(resourceCostsProvider.notifier).reload(),
         child: ListView(
-          padding: const EdgeInsets.all(AppSpacing.lg),
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
           children: [
             const AccentTitle(prefix: 'Biaya ', accentWord: 'Bulanan'),
-            const SizedBox(height: AppSpacing.xs),
+            const SizedBox(height: 4),
             Text(
               'Catat biaya operasional bulanan (gaji, listrik, sewa, penyusutan), '
               'lalu alokasikan tepat 100% ke aktivitas.',
               style: theme.textTheme.bodySmall,
             ),
-            const SizedBox(height: AppSpacing.md),
+            const SizedBox(height: 14),
             const PeriodSelectorBar(),
-            const SizedBox(height: AppSpacing.md),
+            const SizedBox(height: 14),
             PrimaryButton(
               key: const Key('cost_add_button'),
               label: 'Tambah Biaya Sumber Daya',
@@ -108,13 +110,13 @@ class _ResourceCostsScreenState extends ConsumerState<ResourceCostsScreen> {
               onPressed: () => context.push(AppRoutes.resourceCostCreate),
             ),
             if (_actionError != null) ...[
-              const SizedBox(height: AppSpacing.md),
+              const SizedBox(height: 14),
               InlineErrorBanner(
                 message: _actionError!.message,
                 actionHint: _actionError!.actionHint,
               ),
             ],
-            const SizedBox(height: AppSpacing.lg),
+            const SizedBox(height: 18),
             costsAsync.when(
               loading: () =>
                   const AppLoadingView(message: 'Memuat biaya bulanan...'),
@@ -148,16 +150,17 @@ class _ResourceCostsScreenState extends ConsumerState<ResourceCostsScreen> {
                     costs.where((c) => !c.isAllocated100).length;
 
                 return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     BracketCard(
+                      padding: const EdgeInsets.all(18),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
+                          const SectionMicroLabel(
                             'Total biaya sumber daya bulan ini',
-                            style: theme.textTheme.bodySmall,
                           ),
-                          const SizedBox(height: 4),
+                          const SizedBox(height: 6),
                           Text(
                             CurrencyFormatter.formatRupiah(totalMonthly),
                             style: theme.textTheme.displayMedium?.copyWith(
@@ -174,20 +177,21 @@ class _ResourceCostsScreenState extends ConsumerState<ResourceCostsScreen> {
                         ],
                       ),
                     ),
-                    const SizedBox(height: AppSpacing.md),
-                    for (final cost in costs) ...[
-                      _ResourceCostCard(
-                        cost: cost,
+                    const SizedBox(height: 18),
+                    const SectionMicroLabel('Daftar biaya operasional'),
+                    const SizedBox(height: 4),
+                    for (var i = 0; i < costs.length; i++)
+                      _ResourceCostRow(
+                        cost: costs[i],
+                        showDivider: i < costs.length - 1,
                         onAllocate: () => context.push(
-                          AppRoutes.resourceCostAllocate(cost.id),
+                          AppRoutes.resourceCostAllocate(costs[i].id),
                         ),
                         onEdit: () => context.push(
-                          AppRoutes.resourceCostEdit(cost.id),
+                          AppRoutes.resourceCostEdit(costs[i].id),
                         ),
-                        onDelete: () => _confirmDelete(cost),
+                        onDelete: () => _confirmDelete(costs[i]),
                       ),
-                      const SizedBox(height: 10),
-                    ],
                   ],
                 );
               },
@@ -199,15 +203,17 @@ class _ResourceCostsScreenState extends ConsumerState<ResourceCostsScreen> {
   }
 }
 
-class _ResourceCostCard extends StatelessWidget {
-  const _ResourceCostCard({
+class _ResourceCostRow extends StatelessWidget {
+  const _ResourceCostRow({
     required this.cost,
+    required this.showDivider,
     required this.onAllocate,
     required this.onEdit,
     required this.onDelete,
   });
 
   final ResourceCost cost;
+  final bool showDivider;
   final VoidCallback onAllocate;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
@@ -215,101 +221,95 @@ class _ResourceCostCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Text(cost.name, style: theme.textTheme.titleMedium),
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 14),
+      decoration: BoxDecoration(
+        border: showDivider
+            ? const Border(bottom: BorderSide(color: AppColors.line))
+            : null,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Text(cost.name, style: theme.textTheme.titleMedium),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                CurrencyFormatter.formatRupiah(cost.amount),
+                style: theme.textTheme.titleMedium?.copyWith(
+                  color: AppColors.accent,
                 ),
-                Text(
-                  CurrencyFormatter.formatRupiah(cost.amount),
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    color: AppColors.accent,
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              cost.isAllocated100
+                  ? StatusBadge.ready(label: 'Teralokasi 100%')
+                  : StatusBadge.missing(label: 'Belum dialokasikan'),
+              cost.isEstimate ? StatusBadge.estimate() : StatusBadge.actual(),
+            ],
+          ),
+          if (cost.allocations.isNotEmpty) ...[
             const SizedBox(height: 6),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                cost.isAllocated100
-                    ? StatusBadge(
-                        label: 'Teralokasi 100%',
-                        foregroundColor: AppColors.success,
-                        backgroundColor: AppColors.successSurface,
-                        borderColor: AppColors.success.withValues(alpha: 0.35),
-                      )
-                    : StatusBadge(
-                        label: 'Belum dialokasikan',
-                        foregroundColor: AppColors.danger,
-                        backgroundColor: AppColors.dangerSurface,
-                        borderColor: AppColors.danger.withValues(alpha: 0.35),
-                      ),
-                cost.isEstimate ? StatusBadge.estimate() : StatusBadge.actual(),
-              ],
-            ),
-            if (cost.allocations.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Text(
-                cost.allocations
-                    .map(
-                      (a) =>
-                          '${a.activityName ?? a.activityId}: ${CurrencyFormatter.formatDecimal(a.sharePct)}%',
-                    )
-                    .join(' · '),
-                style: theme.textTheme.bodySmall,
-              ),
-            ],
-            if (cost.sourceNote != null && cost.sourceNote!.isNotEmpty) ...[
-              const SizedBox(height: 4),
-              Text(
-                'Sumber: ${cost.sourceNote!}',
-                style: theme.textTheme.bodySmall,
-              ),
-            ],
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: SecondaryButton(
-                    key: Key('cost_allocate_${cost.id}'),
-                    label: cost.isAllocated100
-                        ? 'Ubah Alokasi 100%'
-                        : 'Atur Alokasi 100%',
-                    onPressed: onAllocate,
-                  ),
-                ),
-                const SizedBox(width: 4),
-                IconButton(
-                  key: Key('cost_edit_${cost.id}'),
-                  tooltip: 'Ubah biaya',
-                  constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-                  onPressed: onEdit,
-                  icon: const Icon(Icons.edit_outlined, size: 20),
-                ),
-                IconButton(
-                  key: Key('cost_delete_${cost.id}'),
-                  tooltip: 'Hapus biaya',
-                  constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-                  onPressed: onDelete,
-                  icon: const Icon(
-                    Icons.delete_outline,
-                    size: 20,
-                    color: AppColors.danger,
-                  ),
-                ),
-              ],
+            Text(
+              cost.allocations
+                  .map(
+                    (a) =>
+                        '${a.activityName ?? a.activityId}: ${CurrencyFormatter.formatDecimal(a.sharePct)}%',
+                  )
+                  .join(' · '),
+              style: theme.textTheme.bodySmall,
             ),
           ],
-        ),
+          if (cost.sourceNote != null && cost.sourceNote!.isNotEmpty) ...[
+            const SizedBox(height: 3),
+            Text(
+              'Sumber: ${cost.sourceNote!}',
+              style: theme.textTheme.bodySmall,
+            ),
+          ],
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: SecondaryButton(
+                  key: Key('cost_allocate_${cost.id}'),
+                  label: cost.isAllocated100
+                      ? 'Ubah Alokasi 100%'
+                      : 'Atur Alokasi 100%',
+                  onPressed: onAllocate,
+                ),
+              ),
+              const SizedBox(width: 4),
+              IconButton(
+                key: Key('cost_edit_${cost.id}'),
+                tooltip: 'Ubah biaya',
+                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                onPressed: onEdit,
+                icon: const Icon(Icons.edit_outlined, size: 19),
+              ),
+              IconButton(
+                key: Key('cost_delete_${cost.id}'),
+                tooltip: 'Hapus biaya',
+                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                onPressed: onDelete,
+                icon: const Icon(
+                  Icons.delete_outline,
+                  size: 19,
+                  color: AppColors.danger,
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

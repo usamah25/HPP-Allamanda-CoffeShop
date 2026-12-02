@@ -2,6 +2,7 @@ import 'package:allamanda_hpp/core/errors/app_failure.dart';
 import 'package:allamanda_hpp/core/theme/app_colors.dart';
 import 'package:allamanda_hpp/core/widgets/accent_title.dart';
 import 'package:allamanda_hpp/core/widgets/app_buttons.dart';
+import 'package:allamanda_hpp/core/widgets/editorial_primitives.dart';
 import 'package:allamanda_hpp/core/widgets/state_views.dart';
 import 'package:allamanda_hpp/features/ingredients/domain/ingredient_models.dart';
 import 'package:allamanda_hpp/features/ingredients/presentation/ingredient_providers.dart';
@@ -86,6 +87,7 @@ class _IngredientCategoriesScreenState
 
     return Scaffold(
       appBar: AppBar(
+        leading: const EditorialBackButton(),
         title: const Text('Kategori Bahan'),
         bottom: const PreferredSize(
           preferredSize: Size.fromHeight(1),

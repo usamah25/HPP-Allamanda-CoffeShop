@@ -1,7 +1,7 @@
 import 'package:allamanda_hpp/core/theme/app_colors.dart';
 import 'package:flutter/material.dart';
 
-/// Editorial heading that highlights one key word in signature `#F26A1B` orange.
+/// Editorial heading (`fontWeight: 300`) that highlights one key word in `#F26A1B` (`w500`).
 class AccentTitle extends StatelessWidget {
   const AccentTitle({
     super.key,
@@ -27,7 +27,10 @@ class AccentTitle extends StatelessWidget {
           if (prefix.isNotEmpty) TextSpan(text: prefix),
           TextSpan(
             text: accentWord,
-            style: baseStyle?.copyWith(color: AppColors.accent),
+            style: baseStyle?.copyWith(
+              color: AppColors.accent,
+              fontWeight: FontWeight.w500,
+            ),
           ),
           if (suffix.isNotEmpty) TextSpan(text: suffix),
         ],

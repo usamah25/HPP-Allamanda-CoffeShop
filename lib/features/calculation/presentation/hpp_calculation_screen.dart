@@ -6,6 +6,7 @@ import 'package:allamanda_hpp/core/theme/app_colors.dart';
 import 'package:allamanda_hpp/core/widgets/accent_title.dart';
 import 'package:allamanda_hpp/core/widgets/app_buttons.dart';
 import 'package:allamanda_hpp/core/widgets/bracket_card.dart';
+import 'package:allamanda_hpp/core/widgets/editorial_primitives.dart';
 import 'package:allamanda_hpp/core/widgets/state_views.dart';
 import 'package:allamanda_hpp/core/widgets/status_badge.dart';
 import 'package:allamanda_hpp/features/auth/domain/auth_models.dart';
@@ -57,6 +58,7 @@ class _HppCalculationScreenState extends ConsumerState<HppCalculationScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        leading: const EditorialBackButton(),
         title: const Text('Hitung HPP'),
         bottom: const PreferredSize(
           preferredSize: Size.fromHeight(1),
@@ -64,17 +66,17 @@ class _HppCalculationScreenState extends ConsumerState<HppCalculationScreen> {
         ),
       ),
       body: ListView(
-        padding: const EdgeInsets.all(AppSpacing.lg),
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
         children: [
-          const AccentTitle(prefix: 'Hitung ', accentWord: 'HPP'),
-          const SizedBox(height: AppSpacing.xs),
+          const AccentTitle(prefix: 'Hasil ', accentWord: 'HPP'),
+          const SizedBox(height: 4),
           Text(
             'Pilih menu dan bulan. Angka dihitung oleh server; layar ini hanya menampilkannya.',
             style: theme.textTheme.bodySmall,
           ),
-          const SizedBox(height: AppSpacing.md),
+          const SizedBox(height: 14),
           const PeriodSelectorBar(),
-          const SizedBox(height: AppSpacing.md),
+          const SizedBox(height: 14),
           productsAsync.when(
             loading: () => const AppLoadingView(message: 'Memuat daftar menu...'),
             error: (error, _) {
@@ -158,16 +160,18 @@ class _Body extends ConsumerWidget {
             if (value != null) onProductChanged(value);
           },
         ),
-        const SizedBox(height: AppSpacing.sm),
+        const SizedBox(height: 10),
         Wrap(
           spacing: 6,
           runSpacing: 6,
           children: [
-            StatusBadge.inactive(label: mode.label),
-            StatusBadge.inactive(label: 'Hasil per batch: ${product.yieldDisplay}'),
+            StatusBadge.active(label: mode.label),
+            StatusBadge.inactive(
+              label: 'Hasil per batch: ${product.yieldDisplay}',
+            ),
           ],
         ),
-        const SizedBox(height: AppSpacing.md),
+        const SizedBox(height: 16),
         resultAsync.when(
           loading: () =>
               const AppLoadingView(message: 'Menghitung HPP di server...'),
@@ -210,7 +214,7 @@ class _Body extends ConsumerWidget {
           },
           data: (result) => _ResultView(result: result, product: product),
         ),
-        const SizedBox(height: AppSpacing.lg),
+        const SizedBox(height: 20),
         Text(
           'Rekomendasi harga jual dan penyimpanan riwayat akan tersedia pada pembaruan berikutnya. '
           'Angka di layar ini adalah pratinjau; riwayat resmi disimpan server.',
@@ -265,19 +269,18 @@ class _ResultView extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         BracketCard(
+          padding: const EdgeInsets.all(20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'HPP per ${product.yieldLabel}',
-                style: theme.textTheme.bodySmall,
-              ),
-              const SizedBox(height: 4),
+              SectionMicroLabel('HPP per ${product.yieldLabel}'),
+              const SizedBox(height: 6),
               Text(
                 _rp(result.unitCost),
                 key: const Key('hpp_unit_cost'),
-                style: theme.textTheme.displayMedium
-                    ?.copyWith(color: AppColors.accent),
+                style: theme.textTheme.displayLarge?.copyWith(
+                  color: AppColors.accent,
+                ),
               ),
               if (result.yieldQty != Decimal.one) ...[
                 const SizedBox(height: 4),
@@ -287,147 +290,122 @@ class _ResultView extends ConsumerWidget {
                   style: theme.textTheme.bodySmall,
                 ),
               ],
-              const SizedBox(height: 8),
-              StatusBadge.inactive(label: 'Versi rumus ${result.formulaVersion}'),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  if (readiness != null && readiness.estimateInputs > 0)
+                    StatusBadge.estimate(
+                      label:
+                          '${readiness.estimateInputs}/${readiness.totalInputs} estimasi',
+                    ),
+                  StatusBadge.inactive(
+                    label: 'Versi rumus ${result.formulaVersion}',
+                  ),
+                ],
+              ),
             ],
           ),
         ),
         if (readiness != null && readiness.estimateInputs > 0) ...[
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            '${readiness.estimateInputs} dari ${readiness.totalInputs} masukan masih berstatus estimasi, '
-            'sehingga HPP ini juga bersifat perkiraan.',
+          const SizedBox(height: 12),
+          Container(
             key: const Key('hpp_estimate_notice'),
-            style: theme.textTheme.bodySmall,
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: AppColors.warningSurface,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: AppColors.warningBorder),
+            ),
+            child: Text(
+              '${readiness.estimateInputs} dari ${readiness.totalInputs} masukan masih berstatus estimasi, '
+              'sehingga HPP ini juga bersifat perkiraan.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: AppColors.warningText,
+              ),
+            ),
           ),
         ],
         if (result.warnings.isNotEmpty) ...[
-          const SizedBox(height: AppSpacing.md),
+          const SizedBox(height: 12),
           for (final warning in result.warnings)
             Container(
               key: const Key('hpp_warning'),
               width: double.infinity,
               margin: const EdgeInsets.only(bottom: 8),
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               decoration: BoxDecoration(
                 color: AppColors.warningSurface,
-                borderRadius: BorderRadius.circular(AppRadius.input),
-                border: Border.all(
-                  color: AppColors.warning.withValues(alpha: 0.4),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: AppColors.warningBorder),
+              ),
+              child: Text(
+                warning,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: AppColors.warningText,
                 ),
               ),
-              child: Text(warning, style: theme.textTheme.bodySmall),
             ),
         ],
-        const SizedBox(height: AppSpacing.md),
-        Text('Komponen biaya per batch', style: theme.textTheme.titleLarge),
-        const SizedBox(height: AppSpacing.sm),
-        _ComponentRow(
+        const SizedBox(height: 22),
+        const SectionMicroLabel('Komponen biaya per batch'),
+        const SizedBox(height: 4),
+        KeyValueLine(
+          key: const Key('hpp_component_material'),
           label: 'Bahan baku',
-          value: result.materialCost,
-          whole: result.batchCost,
-          rowKey: const Key('hpp_component_material'),
+          value: _rp(result.materialCost),
+          trailingDetail: _share(result.materialCost, result.batchCost),
         ),
-        _ComponentRow(
+        KeyValueLine(
+          key: const Key('hpp_component_labor'),
           label: 'Tenaga kerja',
-          value: result.laborCost,
-          whole: result.batchCost,
-          rowKey: const Key('hpp_component_labor'),
+          value: _rp(result.laborCost),
+          trailingDetail: _share(result.laborCost, result.batchCost),
         ),
-        _ComponentRow(
+        KeyValueLine(
+          key: const Key('hpp_component_overhead'),
           label: 'Overhead',
-          value: result.overheadCost,
-          whole: result.batchCost,
-          rowKey: const Key('hpp_component_overhead'),
+          value: _rp(result.overheadCost),
+          trailingDetail: _share(result.overheadCost, result.batchCost),
+          showDivider: false,
         ),
-        const SizedBox(height: AppSpacing.md),
-        Text('Rincian bahan baku', style: theme.textTheme.titleLarge),
-        const SizedBox(height: AppSpacing.sm),
-        for (final line in result.ingredients)
-          _LineCard(
-            title: line.ingredient,
-            sentence: describeIngredientLine(line),
+        const SizedBox(height: 22),
+        const SectionMicroLabel('Rincian bahan baku'),
+        const SizedBox(height: 4),
+        for (var i = 0; i < result.ingredients.length; i++)
+          KeyValueLine(
+            label: result.ingredients[i].ingredient,
+            subtitle: describeIngredientLine(result.ingredients[i]),
+            value: _rp(result.ingredients[i].cost),
+            showDivider: i < result.ingredients.length - 1,
           ),
         if (result.laborLines.isNotEmpty) ...[
-          const SizedBox(height: AppSpacing.md),
-          Text('Rincian tenaga kerja', style: theme.textTheme.titleLarge),
-          const SizedBox(height: AppSpacing.sm),
-          for (final line in result.laborLines)
-            _LineCard(title: line.activity, sentence: describeActivityLine(line)),
+          const SizedBox(height: 22),
+          const SectionMicroLabel('Rincian tenaga kerja'),
+          const SizedBox(height: 4),
+          for (var i = 0; i < result.laborLines.length; i++)
+            KeyValueLine(
+              label: result.laborLines[i].activity,
+              subtitle: describeActivityLine(result.laborLines[i]),
+              value: _rp(result.laborLines[i].cost),
+              showDivider: i < result.laborLines.length - 1,
+            ),
         ],
         if (result.overheadLines.isNotEmpty) ...[
-          const SizedBox(height: AppSpacing.md),
-          Text('Rincian overhead', style: theme.textTheme.titleLarge),
-          const SizedBox(height: AppSpacing.sm),
-          for (final line in result.overheadLines)
-            _LineCard(title: line.activity, sentence: describeActivityLine(line)),
+          const SizedBox(height: 22),
+          const SectionMicroLabel('Rincian overhead'),
+          const SizedBox(height: 4),
+          for (var i = 0; i < result.overheadLines.length; i++)
+            KeyValueLine(
+              label: result.overheadLines[i].activity,
+              subtitle: describeActivityLine(result.overheadLines[i]),
+              value: _rp(result.overheadLines[i].cost),
+              showDivider: i < result.overheadLines.length - 1,
+            ),
         ],
       ],
-    );
-  }
-}
-
-class _ComponentRow extends StatelessWidget {
-  const _ComponentRow({
-    required this.label,
-    required this.value,
-    required this.whole,
-    required this.rowKey,
-  });
-
-  final String label;
-  final Decimal value;
-  final Decimal whole;
-  final Key rowKey;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Card(
-      key: rowKey,
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Row(
-          children: [
-            Expanded(child: Text(label, style: theme.textTheme.titleMedium)),
-            Text(_rp(value), style: theme.textTheme.titleMedium),
-            const SizedBox(width: 10),
-            SizedBox(
-              width: 56,
-              child: Text(
-                _share(value, whole),
-                textAlign: TextAlign.right,
-                style: theme.textTheme.bodySmall,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _LineCard extends StatelessWidget {
-  const _LineCard({required this.title, required this.sentence});
-
-  final String title;
-  final String sentence;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title, style: theme.textTheme.titleMedium),
-            const SizedBox(height: 4),
-            Text(sentence, style: theme.textTheme.bodySmall),
-          ],
-        ),
-      ),
     );
   }
 }

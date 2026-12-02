@@ -6,6 +6,7 @@ import 'package:allamanda_hpp/core/units/unit_converter.dart';
 import 'package:allamanda_hpp/core/widgets/accent_title.dart';
 import 'package:allamanda_hpp/core/widgets/app_buttons.dart';
 import 'package:allamanda_hpp/core/widgets/bracket_card.dart';
+import 'package:allamanda_hpp/core/widgets/editorial_primitives.dart';
 import 'package:allamanda_hpp/core/widgets/state_views.dart';
 import 'package:allamanda_hpp/core/widgets/status_badge.dart';
 import 'package:allamanda_hpp/features/ingredients/domain/ingredient_models.dart';
@@ -151,6 +152,7 @@ class _RecipeEditorScreenState extends ConsumerState<RecipeEditorScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        leading: const EditorialBackButton(),
         title: const Text('Resep Menu'),
         bottom: const PreferredSize(
           preferredSize: Size.fromHeight(1),
@@ -181,28 +183,25 @@ class _RecipeEditorScreenState extends ConsumerState<RecipeEditorScreen> {
               ref.invalidate(recipeBreakdownProvider(widget.productId));
             },
             child: ListView(
-              padding: const EdgeInsets.all(AppSpacing.lg),
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
               children: [
                 AccentTitle(
                   prefix: 'Resep ',
                   accentWord: breakdown.productName,
                 ),
-                const SizedBox(height: AppSpacing.md),
+                const SizedBox(height: 14),
                 BracketCard(
+                  padding: const EdgeInsets.all(18),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const StatusBadge(
-                        key: Key('recipe_preview_badge'),
+                      StatusBadge.overhead(
+                        key: const Key('recipe_preview_badge'),
                         label: 'Pratinjau biaya bahan (server)',
-                        foregroundColor: AppColors.accent,
-                        backgroundColor: AppColors.warningSurface,
-                        borderColor: AppColors.accent,
                       ),
-                      const SizedBox(height: 8),
-                      Text(
+                      const SizedBox(height: 10),
+                      SectionMicroLabel(
                         'Pratinjau biaya bahan per ${breakdown.yieldLabel}',
-                        style: theme.textTheme.bodySmall,
                       ),
                       const SizedBox(height: 4),
                       Text(
@@ -235,13 +234,13 @@ class _RecipeEditorScreenState extends ConsumerState<RecipeEditorScreen> {
                   ),
                 ),
                 if (_actionError != null) ...[
-                  const SizedBox(height: AppSpacing.md),
+                  const SizedBox(height: 14),
                   InlineErrorBanner(
                     message: _actionError!.message,
                     actionHint: _actionError!.actionHint,
                   ),
                 ],
-                const SizedBox(height: AppSpacing.md),
+                const SizedBox(height: 14),
                 PrimaryButton(
                   key: const Key('recipe_add_ingredient_button'),
                   label: 'Tambah Bahan ke Resep',
@@ -251,7 +250,7 @@ class _RecipeEditorScreenState extends ConsumerState<RecipeEditorScreen> {
                     allIngredients: allIngredients,
                   ),
                 ),
-                const SizedBox(height: AppSpacing.lg),
+                const SizedBox(height: 22),
                 if (breakdown.isEmpty)
                   const AppEmptyView(
                     icon: Icons.receipt_long_outlined,
@@ -260,27 +259,25 @@ class _RecipeEditorScreenState extends ConsumerState<RecipeEditorScreen> {
                         'Resep minimal memiliki 1 bahan baku agar HPP menu ini dapat dihitung.',
                   )
                 else ...[
-                  Text(
+                  SectionMicroLabel(
                     'Daftar takaran (${breakdown.items.length} bahan)',
-                    style: theme.textTheme.titleLarge,
                   ),
-                  const SizedBox(height: AppSpacing.sm),
-                  for (final line in breakdown.items) ...[
-                    _RecipeLineCard(
-                      line: line,
+                  const SizedBox(height: 4),
+                  for (var i = 0; i < breakdown.items.length; i++)
+                    _RecipeLineRow(
+                      line: breakdown.items[i],
+                      showDivider: i < breakdown.items.length - 1,
                       onEdit: _isMutating
                           ? null
                           : () => _openItemDialog(
                                 breakdown: breakdown,
                                 allIngredients: allIngredients,
-                                editingLine: line,
+                                editingLine: breakdown.items[i],
                               ),
                       onDelete: _isMutating
                           ? null
-                          : () => _confirmDeleteLine(line),
+                          : () => _confirmDeleteLine(breakdown.items[i]),
                     ),
-                    const SizedBox(height: 10),
-                  ],
                 ],
               ],
             ),
@@ -291,14 +288,16 @@ class _RecipeEditorScreenState extends ConsumerState<RecipeEditorScreen> {
   }
 }
 
-class _RecipeLineCard extends StatelessWidget {
-  const _RecipeLineCard({
+class _RecipeLineRow extends StatelessWidget {
+  const _RecipeLineRow({
     required this.line,
+    required this.showDivider,
     required this.onEdit,
     required this.onDelete,
   });
 
   final RecipeLineCost line;
+  final bool showDivider;
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
 
@@ -319,79 +318,82 @@ class _RecipeLineCard extends StatelessWidget {
       decimalDigits: line.lineCost.isInteger ? 0 : 2,
     );
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(line.ingredientName, style: theme.textTheme.titleMedium),
-                      const SizedBox(height: 2),
-                      Text(
-                        '$qtyText  ·  $unitCostText/${line.baseUnit.dbValue}',
-                        style: theme.textTheme.bodySmall,
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 14),
+      decoration: BoxDecoration(
+        border: showDivider
+            ? const Border(bottom: BorderSide(color: AppColors.line))
+            : null,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(line.ingredientName, style: theme.textTheme.titleMedium),
+                    const SizedBox(height: 2),
+                    Text(
+                      '$qtyText  ·  $unitCostText/${line.baseUnit.dbValue}',
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+              Text(
+                lineCostText,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  color: AppColors.accent,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    if (wastePercent > Decimal.zero)
+                      StatusBadge.inactive(
+                        label:
+                            'Susut ${CurrencyFormatter.formatDecimal(wastePercent)}%',
                       ),
-                    ],
-                  ),
+                    line.isEstimate
+                        ? StatusBadge.estimate()
+                        : StatusBadge.actual(),
+                    if (line.isArchived)
+                      StatusBadge.inactive(label: 'Bahan terarsip'),
+                  ],
                 ),
-                Text(
-                  lineCostText,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    color: AppColors.accent,
-                  ),
+              ),
+              IconButton(
+                key: Key('recipe_edit_${line.ingredientId}'),
+                tooltip: 'Ubah takaran',
+                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                onPressed: onEdit,
+                icon: const Icon(Icons.edit_outlined, size: 19),
+              ),
+              IconButton(
+                key: Key('recipe_delete_${line.ingredientId}'),
+                tooltip: 'Hapus bahan dari resep',
+                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                onPressed: onDelete,
+                icon: const Icon(
+                  Icons.delete_outline,
+                  size: 19,
+                  color: AppColors.danger,
                 ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(
-                  child: Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: [
-                      if (wastePercent > Decimal.zero)
-                        StatusBadge.inactive(
-                          label:
-                              'Susut ${CurrencyFormatter.formatDecimal(wastePercent)}%',
-                        ),
-                      line.isEstimate
-                          ? StatusBadge.estimate()
-                          : StatusBadge.actual(),
-                      if (line.isArchived)
-                        StatusBadge.inactive(label: 'Bahan terarsip'),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  key: Key('recipe_edit_${line.ingredientId}'),
-                  tooltip: 'Ubah takaran',
-                  constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-                  onPressed: onEdit,
-                  icon: const Icon(Icons.edit_outlined, size: 20),
-                ),
-                IconButton(
-                  key: Key('recipe_delete_${line.ingredientId}'),
-                  tooltip: 'Hapus bahan dari resep',
-                  constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-                  onPressed: onDelete,
-                  icon: const Icon(
-                    Icons.delete_outline,
-                    size: 20,
-                    color: AppColors.danger,
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

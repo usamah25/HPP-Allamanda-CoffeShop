@@ -2,6 +2,7 @@ import 'package:allamanda_hpp/core/period/period_provider.dart';
 import 'package:allamanda_hpp/core/router/app_router.dart';
 import 'package:allamanda_hpp/core/theme/app_colors.dart';
 import 'package:allamanda_hpp/core/widgets/accent_title.dart';
+import 'package:allamanda_hpp/core/widgets/editorial_primitives.dart';
 import 'package:allamanda_hpp/core/widgets/status_badge.dart';
 import 'package:allamanda_hpp/features/abc_inputs/presentation/abc_input_providers.dart';
 import 'package:allamanda_hpp/features/activities/presentation/activity_providers.dart';
@@ -44,21 +45,21 @@ class AbcHubScreen extends ConsumerWidget {
     final theme = Theme.of(context);
 
     return ListView(
-      padding: const EdgeInsets.all(AppSpacing.lg),
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
       children: [
         const AccentTitle(prefix: 'Biaya ', accentWord: 'ABC'),
-        const SizedBox(height: AppSpacing.xs),
+        const SizedBox(height: 4),
         Text(
           'Ikuti urutan di bawah untuk mengalokasikan biaya operasional ke aktivitas '
           'dan membebankannya ke tiap menu secara akurat.',
           style: theme.textTheme.bodySmall,
         ),
-        const SizedBox(height: AppSpacing.md),
+        const SizedBox(height: 14),
         const PeriodSelectorBar(),
-        const SizedBox(height: AppSpacing.lg),
-        Text('Tahap 1 — Sumber Daya ke Aktivitas', style: theme.textTheme.titleLarge),
-        const SizedBox(height: AppSpacing.sm),
-        _HubStepTile(
+        const SizedBox(height: 22),
+        const SectionMicroLabel('Tahap 1 — Sumber Daya ke Aktivitas'),
+        const SizedBox(height: 4),
+        _HubStepRow(
           key: const Key('abc_hub_activities'),
           stepNumber: '1',
           title: 'Aktivitas & Cost Driver',
@@ -66,8 +67,7 @@ class AbcHubScreen extends ConsumerWidget {
           badge: _stepStatusBadge(done: activitiesCount > 0),
           onTap: () => context.push(AppRoutes.activities),
         ),
-        const SizedBox(height: 10),
-        _HubStepTile(
+        _HubStepRow(
           key: const Key('abc_hub_costs'),
           stepNumber: '2',
           title: 'Biaya Sumber Daya & Alokasi 100%',
@@ -77,12 +77,13 @@ class AbcHubScreen extends ConsumerWidget {
           badge: _stepStatusBadge(
             done: costs.isNotEmpty && allocatedCount == costs.length,
           ),
+          showDivider: false,
           onTap: () => context.push(AppRoutes.resourceCosts),
         ),
-        const SizedBox(height: AppSpacing.lg),
-        Text('Tahap 2 — Aktivitas ke Menu', style: theme.textTheme.titleLarge),
-        const SizedBox(height: AppSpacing.sm),
-        _HubStepTile(
+        const SizedBox(height: 24),
+        const SectionMicroLabel('Tahap 2 — Aktivitas ke Menu'),
+        const SizedBox(height: 4),
+        _HubStepRow(
           key: const Key('abc_hub_capacity'),
           stepNumber: '3',
           title: 'Kapasitas Driver Bulanan',
@@ -100,8 +101,7 @@ class AbcHubScreen extends ConsumerWidget {
               ? () => context.push(AppRoutes.activityCapacity)
               : null,
         ),
-        const SizedBox(height: 10),
-        _HubStepTile(
+        _HubStepRow(
           key: const Key('abc_hub_usage'),
           stepNumber: '4',
           title: 'Pemakaian Aktivitas per Menu',
@@ -112,8 +112,7 @@ class AbcHubScreen extends ConsumerWidget {
               ? () => context.push(AppRoutes.productActivityUsage)
               : null,
         ),
-        const SizedBox(height: 10),
-        _HubStepTile(
+        _HubStepRow(
           key: const Key('abc_hub_volumes'),
           stepNumber: '5',
           title: 'Volume Produksi Bulanan',
@@ -128,6 +127,7 @@ class AbcHubScreen extends ConsumerWidget {
                       volumesCount >= activeProductsCount,
                 )
               : null,
+          showDivider: false,
           onTap: enableStage2Inputs
               ? () => context.push(AppRoutes.productionVolumes)
               : null,
@@ -137,24 +137,20 @@ class AbcHubScreen extends ConsumerWidget {
   }
 
   Widget _stepStatusBadge({required bool done}) {
-    return StatusBadge(
-      label: done ? 'Terisi' : 'Perlu diisi',
-      foregroundColor: done ? AppColors.success : AppColors.warning,
-      backgroundColor:
-          done ? AppColors.successSurface : AppColors.warningSurface,
-      borderColor:
-          (done ? AppColors.success : AppColors.warning).withValues(alpha: 0.35),
-    );
+    return done
+        ? StatusBadge.ready(label: 'Terisi')
+        : StatusBadge.estimate(label: 'Perlu diisi');
   }
 }
 
-class _HubStepTile extends StatelessWidget {
-  const _HubStepTile({
+class _HubStepRow extends StatelessWidget {
+  const _HubStepRow({
     super.key,
     required this.stepNumber,
     required this.title,
     required this.subtitle,
     this.badge,
+    this.showDivider = true,
     required this.onTap,
   });
 
@@ -162,56 +158,66 @@ class _HubStepTile extends StatelessWidget {
   final String title;
   final String subtitle;
   final Widget? badge;
+  final bool showDivider;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Card(
-      child: InkWell(
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Row(
-            children: [
-              Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: onTap != null ? AppColors.ink : AppColors.surface,
-                  borderRadius: BorderRadius.circular(AppRadius.button),
-                  border: Border.all(
-                    color: onTap != null ? AppColors.ink : AppColors.line,
-                  ),
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  stepNumber,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    color: onTap != null ? AppColors.background : AppColors.muted,
-                  ),
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        decoration: BoxDecoration(
+          border: showDivider
+              ? const Border(bottom: BorderSide(color: AppColors.line))
+              : null,
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 30,
+              height: 30,
+              decoration: BoxDecoration(
+                color: onTap != null ? AppColors.ink : AppColors.surface,
+                borderRadius: BorderRadius.circular(AppRadius.button),
+                border: Border.all(
+                  color: onTap != null ? AppColors.ink : AppColors.line,
                 ),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title, style: theme.textTheme.titleMedium),
-                    const SizedBox(height: 2),
-                    Text(subtitle, style: theme.textTheme.bodySmall),
-                    if (badge != null) ...[
-                      const SizedBox(height: 6),
-                      badge!,
-                    ],
-                  ],
+              alignment: Alignment.center,
+              child: Text(
+                stepNumber,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontSize: 13,
+                  color: onTap != null ? AppColors.background : AppColors.muted,
                 ),
               ),
-              if (onTap != null)
-                const Icon(Icons.chevron_right, size: 20, color: AppColors.muted),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: theme.textTheme.titleMedium),
+                  const SizedBox(height: 2),
+                  Text(subtitle, style: theme.textTheme.bodySmall),
+                ],
+              ),
+            ),
+            if (badge != null) ...[
+              const SizedBox(width: 8),
+              badge!,
             ],
-          ),
+            if (onTap != null) ...[
+              const SizedBox(width: 4),
+              const Icon(
+                Icons.chevron_right,
+                size: 18,
+                color: AppColors.inactive,
+              ),
+            ],
+          ],
         ),
       ),
     );

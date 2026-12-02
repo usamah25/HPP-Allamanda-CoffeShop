@@ -9,12 +9,14 @@ class PrimaryButton extends StatelessWidget {
     required this.onPressed,
     this.isLoading = false,
     this.expand = true,
+    this.icon,
   });
 
   final String label;
   final VoidCallback? onPressed;
   final bool isLoading;
   final bool expand;
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
@@ -27,7 +29,22 @@ class PrimaryButton extends StatelessWidget {
               valueColor: AlwaysStoppedAnimation<Color>(AppColors.background),
             ),
           )
-        : Text(label);
+        : icon == null
+            ? Text(label)
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(icon, size: 17),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      label,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              );
 
     final button = ElevatedButton(
       onPressed: isLoading ? null : onPressed,

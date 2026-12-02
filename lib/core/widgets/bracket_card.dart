@@ -1,19 +1,22 @@
 import 'package:allamanda_hpp/core/theme/app_colors.dart';
 import 'package:flutter/material.dart';
 
-/// Signature editorial card with 1.5 px orange brackets at top-left and bottom-right.
+/// Signature editorial highlight box with 1.5 px orange L-brackets at top-left (56% × 60%)
+/// and bottom-right (56% × 60%), matching the Allamanda HTML UI reference (`.bk`).
 class BracketCard extends StatelessWidget {
   const BracketCard({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(20),
-    this.bracketLength = 16,
+    this.padding = const EdgeInsets.all(16),
+    this.bracketLength,
     this.backgroundColor = AppColors.background,
   });
 
   final Widget child;
   final EdgeInsetsGeometry padding;
-  final double bracketLength;
+
+  /// Optional fixed corner length; when null, scales proportionally (56% W × 60% H) like `.bk`.
+  final double? bracketLength;
   final Color backgroundColor;
 
   @override
@@ -22,16 +25,12 @@ class BracketCard extends StatelessWidget {
       foregroundPainter: _CornerBracketPainter(
         color: AppColors.accent,
         strokeWidth: 1.5,
-        bracketLength: bracketLength,
-        radius: AppRadius.card,
+        fixedLength: bracketLength,
+        radius: AppRadius.bracket,
       ),
       child: Container(
         width: double.infinity,
-        decoration: BoxDecoration(
-          color: backgroundColor,
-          borderRadius: BorderRadius.circular(AppRadius.card),
-          border: Border.all(color: AppColors.line),
-        ),
+        color: backgroundColor,
         padding: padding,
         child: child,
       ),
@@ -43,13 +42,13 @@ class _CornerBracketPainter extends CustomPainter {
   const _CornerBracketPainter({
     required this.color,
     required this.strokeWidth,
-    required this.bracketLength,
+    required this.fixedLength,
     required this.radius,
   });
 
   final Color color;
   final double strokeWidth;
-  final double bracketLength;
+  final double? fixedLength;
   final double radius;
 
   @override
@@ -61,24 +60,25 @@ class _CornerBracketPainter extends CustomPainter {
       ..strokeCap = StrokeCap.square;
 
     final inset = strokeWidth / 2;
-    final len = bracketLength;
-    final r = radius;
+    final wLen = fixedLength ?? (size.width * 0.56);
+    final hLen = fixedLength ?? (size.height * 0.60);
+    final r = radius.clamp(0.0, size.height / 2);
 
     // Top-left orange bracket
     final topLeft = Path()
-      ..moveTo(inset, inset + len)
+      ..moveTo(inset, inset + hLen)
       ..lineTo(inset, inset + r)
       ..quadraticBezierTo(inset, inset, inset + r, inset)
-      ..lineTo(inset + len, inset);
+      ..lineTo(inset + wLen, inset);
 
     // Bottom-right orange bracket
     final right = size.width - inset;
     final bottom = size.height - inset;
     final bottomRight = Path()
-      ..moveTo(right - len, bottom)
+      ..moveTo(right - wLen, bottom)
       ..lineTo(right - r, bottom)
       ..quadraticBezierTo(right, bottom, right, bottom - r)
-      ..lineTo(right, bottom - len);
+      ..lineTo(right, bottom - hLen);
 
     canvas.drawPath(topLeft, paint);
     canvas.drawPath(bottomRight, paint);
@@ -88,7 +88,7 @@ class _CornerBracketPainter extends CustomPainter {
   bool shouldRepaint(covariant _CornerBracketPainter oldDelegate) {
     return oldDelegate.color != color ||
         oldDelegate.strokeWidth != strokeWidth ||
-        oldDelegate.bracketLength != bracketLength ||
+        oldDelegate.fixedLength != fixedLength ||
         oldDelegate.radius != radius;
   }
 }

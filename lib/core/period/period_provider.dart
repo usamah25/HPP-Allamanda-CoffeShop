@@ -58,7 +58,7 @@ class SelectedPeriodController extends Notifier<DateTime> {
   }
 }
 
-/// Editorial month switcher bar (`< Desember 2026 >`) with >= 44 px touch targets.
+/// Editorial month switcher bar (`‹ Desember 2026 ›`) matching `.pb` with >= 44 px touch targets.
 class PeriodSelectorBar extends ConsumerWidget {
   const PeriodSelectorBar({super.key});
 
@@ -70,11 +70,11 @@ class PeriodSelectorBar extends ConsumerWidget {
 
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppRadius.input),
+        color: AppColors.background,
+        borderRadius: BorderRadius.circular(8),
         border: Border.all(color: AppColors.line),
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
       child: Row(
         children: [
           IconButton(
@@ -82,22 +82,21 @@ class PeriodSelectorBar extends ConsumerWidget {
             tooltip: 'Bulan sebelumnya',
             constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
             onPressed: controller.previousMonth,
-            icon: const Icon(Icons.chevron_left, color: AppColors.ink),
+            icon: const Icon(
+              Icons.chevron_left,
+              size: 20,
+              color: AppColors.ink,
+            ),
           ),
           Expanded(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'Periode Data',
-                  style: theme.textTheme.bodySmall?.copyWith(fontSize: 11),
-                ),
-                Text(
-                  formatPeriodIndonesian(period),
-                  key: const Key('period_label'),
-                  style: theme.textTheme.titleMedium,
-                ),
-              ],
+            child: Text(
+              formatPeriodIndonesian(period),
+              key: const Key('period_label'),
+              textAlign: TextAlign.center,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+              ),
             ),
           ),
           IconButton(
@@ -105,7 +104,11 @@ class PeriodSelectorBar extends ConsumerWidget {
             tooltip: 'Bulan berikutnya',
             constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
             onPressed: controller.nextMonth,
-            icon: const Icon(Icons.chevron_right, color: AppColors.ink),
+            icon: const Icon(
+              Icons.chevron_right,
+              size: 20,
+              color: AppColors.ink,
+            ),
           ),
         ],
       ),

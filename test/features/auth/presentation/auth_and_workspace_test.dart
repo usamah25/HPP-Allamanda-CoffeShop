@@ -534,7 +534,7 @@ void main() {
 
         await tester.tap(find.byKey(const Key('nav_tab_abc')));
         await tester.pumpAndSettle();
-        expect(find.text('Tahap 1 — Sumber Daya ke Aktivitas'), findsOneWidget);
+        expect(find.text('TAHAP 1 — SUMBER DAYA KE AKTIVITAS'), findsOneWidget);
 
         await tester.tap(find.byKey(const Key('nav_tab_laporan')));
         await tester.pumpAndSettle();
