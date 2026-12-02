@@ -591,6 +591,137 @@ begin
   if v_cnt <> 1 then
     raise exception 'FAIL [5]: product-photos bucket limits not configured as expected';
   end if;
+
+  -- ================================================================
+  -- 6. PHASE 6 HISTORY HARDENING (0006): INDEXES, DELETE GUARD,
+  --    ADMIN VS OWNER ROUNDING STEP & SAME-PERIOD REVISIONS
+  -- ================================================================
+  -- 6a. Verify composite indexes from 0006 exist on public.calculations
+  select count(*) into v_cnt
+  from pg_indexes
+  where schemaname = 'public'
+    and tablename = 'calculations'
+    and indexname in (
+      'idx_calculations_ws_period_calc_at',
+      'idx_calculations_ws_product_period'
+    );
+  if v_cnt <> 2 then
+    raise exception 'FAIL [6a]: expected 2 Phase 6 calculation indexes, found %', v_cnt;
+  end if;
+
+  -- 6b. Defense-in-depth trigger blocks DELETE on calculations even when bypassing RLS
+  begin
+    delete from public.calculations where id = calc_a;
+    raise exception 'EXPECTED_ERROR_NOT_RAISED: superuser delete calculations';
+  exception when others then
+    if sqlerrm not like '%Riwayat perhitungan tidak boleh dihapus%' then
+      raise exception 'FAIL [6b]: trg_calc_no_delete did not block DELETE: %', sqlerrm;
+    end if;
+  end;
+
+  -- 6c. Add an admin member to ws_a; verify admin can read & save revisions,
+  --     but CANNOT update workspaces.rounding_step (owner-only RLS)
+  declare
+    u_admin uuid := 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+    calc_a_rev2 uuid;
+    calc_a_step500 uuid;
+    v_step integer;
+    v_price_saved numeric;
+    v_price_expected numeric;
+    v_unit_rev2 numeric;
+    v_ws_tmp uuid;
+    v_prod_tmp uuid;
+    v_ing_tmp uuid;
+  begin
+    insert into auth.users (id, aud, role, email)
+    values (u_admin, 'authenticated', 'authenticated', 'admin-a@allamanda.test');
+
+    insert into public.workspace_members (workspace_id, user_id, role)
+    values (ws_a, u_admin, 'admin');
+
+    -- Restore prod_a active so admin & owner can run save_calculation cleanly
+    update public.products set is_active = true where id = prod_a;
+
+    -- Switch to admin user
+    perform set_config('request.jwt.claim.sub', u_admin::text, true);
+    perform set_config('request.jwt.claim.role', 'authenticated', true);
+    perform set_config('request.jwt.claims', json_build_object('sub', u_admin::text, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+
+    -- Admin CANNOT change workspace rounding_step (0 rows updated by RLS workspaces_update)
+    update public.workspaces set rounding_step = 500 where id = ws_a;
+    get diagnostics v_cnt = row_count;
+    select rounding_step into v_step from public.workspaces where id = ws_a;
+    if v_cnt <> 0 or v_step <> 1 then
+      raise exception 'FAIL [6c]: admin managed to update rounding_step (rows=%, step=%)', v_cnt, v_step;
+    end if;
+
+    -- Admin CAN read existing history and save a new same-period revision (immutable, no overwrite)
+    calc_a_rev2 := public.save_calculation(prod_a, '2026-11-01', 'markup', 30);
+    if calc_a_rev2 is null or calc_a_rev2 = calc_a then
+      raise exception 'FAIL [6c]: revision did not create a distinct calculation row';
+    end if;
+
+    select count(*) into v_cnt
+      from public.calculations
+     where workspace_id = ws_a and product_id = prod_a and period = '2026-11-01';
+    if v_cnt <> 2 then
+      raise exception 'FAIL [6c]: expected 2 same-period revisions, found %', v_cnt;
+    end if;
+
+    -- Original snapshot calc_a remains untouched
+    select unit_cost into v_unit_rev2 from public.calculations where id = calc_a;
+    if v_unit_rev2 <> v_unit_before then
+      raise exception 'FAIL [6c]: original snapshot changed after saving revision';
+    end if;
+
+    -- Admin still cannot directly DELETE or UPDATE calculations
+    delete from public.calculations where id = calc_a_rev2;
+    get diagnostics v_cnt = row_count;
+    if v_cnt <> 0 then
+      raise exception 'FAIL [6c]: admin managed to DELETE calculation';
+    end if;
+
+    -- Switch to owner u_a: owner CAN update rounding_step to 500, and save_calculation uses it
+    reset role;
+    perform set_config('request.jwt.claim.sub', u_a::text, true);
+    perform set_config('request.jwt.claim.role', 'authenticated', true);
+    perform set_config('request.jwt.claims', json_build_object('sub', u_a::text, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+
+    update public.workspaces set rounding_step = 500 where id = ws_a;
+    select rounding_step into v_step from public.workspaces where id = ws_a;
+    if v_step <> 500 then
+      raise exception 'FAIL [6d]: owner could not update rounding_step (step=%)', v_step;
+    end if;
+
+    calc_a_step500 := public.save_calculation(prod_a, '2026-11-01', 'margin', 55);
+    select suggested_price, (public.price_suggest(unit_cost, 'margin', 55, 500)->>'suggested_price')::numeric
+      into v_price_saved, v_price_expected
+      from public.calculations
+     where id = calc_a_step500;
+    if v_price_saved is null or v_price_saved <> v_price_expected then
+      raise exception 'FAIL [6d]: save_calculation rounding_step=500 mismatch (saved=%, expected=%)', v_price_saved, v_price_expected;
+    end if;
+
+    -- 6e. Whole-workspace ON DELETE CASCADE still succeeds cleanly with trg_calc_no_delete
+    -- Create v_ws_tmp as authenticated owner u_a so save_calculation enforces full member auth.
+    v_ws_tmp := public.create_workspace('Cascade Test WS');
+    insert into public.ingredients (workspace_id, name, base_unit, purchase_price, purchase_qty_base)
+      values (v_ws_tmp, 'Kopi Tmp', 'g', 100000, 1000) returning id into v_ing_tmp;
+    insert into public.products (workspace_id, name, yield_qty)
+      values (v_ws_tmp, 'Menu Tmp', 1) returning id into v_prod_tmp;
+    insert into public.recipe_items (workspace_id, product_id, ingredient_id, qty_base)
+      values (v_ws_tmp, v_prod_tmp, v_ing_tmp, 10);
+    perform public.save_calculation(v_prod_tmp, '2026-11-01', 'markup', 25);
+
+    reset role;
+    delete from public.workspaces where id = v_ws_tmp;
+    select count(*) into v_cnt from public.calculations where workspace_id = v_ws_tmp;
+    if v_cnt <> 0 then
+      raise exception 'FAIL [6e]: workspace cascade delete left orphan calculations (%)', v_cnt;
+    end if;
+  end;
 end $test$;
 
 select 'ALL RLS AND COMPOSITE FK TESTS PASSED' as result;

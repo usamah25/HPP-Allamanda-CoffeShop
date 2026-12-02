@@ -132,6 +132,25 @@ class _FakeWorkspaceRepository implements WorkspaceRepository {
     _workspaces[idx] = updated;
     return updated;
   }
+
+  @override
+  Future<Workspace> updateRoundingStep({
+    required String workspaceId,
+    required int roundingStep,
+  }) async {
+    final idx = _workspaces.indexWhere((w) => w.id == workspaceId);
+    final old = _workspaces[idx];
+    final updated = Workspace(
+      id: old.id,
+      name: old.name,
+      role: old.role,
+      roundingStep: roundingStep,
+      capacityMode: old.capacityMode,
+      createdAt: old.createdAt,
+    );
+    _workspaces[idx] = updated;
+    return updated;
+  }
 }
 
 class _EmptyIngredientRepo implements IngredientRepository {

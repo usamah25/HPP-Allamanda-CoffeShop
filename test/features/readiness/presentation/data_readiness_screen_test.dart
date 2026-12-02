@@ -68,6 +68,13 @@ class _FakeWorkspaceRepo implements WorkspaceRepository {
     mode = capacityMode;
     return (await listMyWorkspaces()).first;
   }
+
+  @override
+  Future<Workspace> updateRoundingStep({
+    required String workspaceId,
+    required int roundingStep,
+  }) async =>
+      (await listMyWorkspaces()).first;
 }
 
 class _FakeReadinessRepo implements ReadinessRepository {

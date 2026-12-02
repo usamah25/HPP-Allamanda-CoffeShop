@@ -98,6 +98,22 @@ class MyWorkspacesController extends AsyncNotifier<List<Workspace>> {
     ]);
     return updated;
   }
+
+  Future<Workspace> updateRoundingStep({
+    required String workspaceId,
+    required int roundingStep,
+  }) async {
+    final repository = ref.read(workspaceRepositoryProvider);
+    final updated = await repository.updateRoundingStep(
+      workspaceId: workspaceId,
+      roundingStep: roundingStep,
+    );
+    final previous = state.asData?.value ?? const <Workspace>[];
+    state = AsyncData([
+      for (final ws in previous) ws.id == updated.id ? updated : ws,
+    ]);
+    return updated;
+  }
 }
 
 /// Currently active workspace (first workspace in the user's memberships).
