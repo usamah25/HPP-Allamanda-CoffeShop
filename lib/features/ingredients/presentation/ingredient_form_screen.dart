@@ -6,6 +6,7 @@ import 'package:allamanda_hpp/core/units/unit_converter.dart';
 import 'package:allamanda_hpp/core/widgets/accent_title.dart';
 import 'package:allamanda_hpp/core/widgets/app_buttons.dart';
 import 'package:allamanda_hpp/core/widgets/bracket_card.dart';
+import 'package:allamanda_hpp/core/widgets/editorial_primitives.dart';
 import 'package:allamanda_hpp/core/widgets/source_note_field.dart';
 import 'package:allamanda_hpp/core/widgets/state_views.dart';
 import 'package:allamanda_hpp/features/ingredients/domain/ingredient_models.dart';
@@ -191,6 +192,7 @@ class _IngredientFormScreenState extends ConsumerState<IngredientFormScreen> {
 
       return Scaffold(
         appBar: AppBar(
+          leading: const EditorialBackButton(),
           title: const Text('Ubah Bahan'),
           bottom: const PreferredSize(
             preferredSize: Size.fromHeight(1),
@@ -223,6 +225,7 @@ class _IngredientFormScreenState extends ConsumerState<IngredientFormScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        leading: const EditorialBackButton(),
         title: const Text('Tambah Bahan'),
         bottom: const PreferredSize(
           preferredSize: Size.fromHeight(1),

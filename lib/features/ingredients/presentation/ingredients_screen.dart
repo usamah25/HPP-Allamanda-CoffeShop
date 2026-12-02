@@ -168,15 +168,14 @@ class _IngredientsScreenState extends ConsumerState<IngredientsScreen> {
 
               return Column(
                 children: [
-                  for (final ingredient in filtered) ...[
-                    _IngredientCard(
-                      ingredient: ingredient,
+                  for (var i = 0; i < filtered.length; i++)
+                    _IngredientRow(
+                      ingredient: filtered[i],
+                      showDivider: i < filtered.length - 1,
                       onTap: () => context.push(
-                        AppRoutes.ingredientDetail(ingredient.id),
+                        AppRoutes.ingredientDetail(filtered[i].id),
                       ),
                     ),
-                    const SizedBox(height: 12),
-                  ],
                 ],
               );
             },
@@ -187,13 +186,15 @@ class _IngredientsScreenState extends ConsumerState<IngredientsScreen> {
   }
 }
 
-class _IngredientCard extends StatelessWidget {
-  const _IngredientCard({
+class _IngredientRow extends StatelessWidget {
+  const _IngredientRow({
     required this.ingredient,
+    required this.showDivider,
     required this.onTap,
   });
 
   final Ingredient ingredient;
+  final bool showDivider;
   final VoidCallback onTap;
 
   @override
@@ -211,78 +212,85 @@ class _IngredientCard extends StatelessWidget {
       ingredient.wastePct,
     );
 
-    return Card(
-      child: InkWell(
-        key: Key('ingredient_card_${ingredient.id}'),
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          ingredient.name,
-                          style: theme.textTheme.titleMedium,
-                        ),
-                        if (ingredient.categoryName != null) ...[
-                          const SizedBox(height: 2),
-                          Text(
-                            ingredient.categoryName!,
-                            style: theme.textTheme.bodySmall,
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
+    return InkWell(
+      key: Key('ingredient_card_${ingredient.id}'),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        decoration: BoxDecoration(
+          border: showDivider
+              ? const Border(bottom: BorderSide(color: AppColors.line))
+              : null,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '$unitCostText / ${ingredient.baseUnit.dbValue}',
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          color: AppColors.accent,
-                        ),
+                        ingredient.name,
+                        style: theme.textTheme.titleMedium,
                       ),
-                      const SizedBox(height: 2),
-                      Text(packText, style: theme.textTheme.bodySmall),
+                      if (ingredient.categoryName != null) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          ingredient.categoryName!,
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      ],
                     ],
                   ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  ingredient.isEstimate
-                      ? StatusBadge.estimate()
-                      : StatusBadge.actual(),
-                  if (ingredient.isArchived)
-                    StatusBadge.inactive(label: 'Terarsip'),
-                  if (wastePct > Decimal.zero)
-                    StatusBadge.inactive(
-                      label: 'Susut ${CurrencyFormatter.formatDecimal(wastePct)}%',
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      '$unitCostText / ${ingredient.baseUnit.dbValue}',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        color: AppColors.accent,
+                      ),
                     ),
-                  if (ingredient.isPriceStale())
-                    StatusBadge(
-                      label: 'Harga > 30 hari',
-                      foregroundColor: AppColors.warning,
-                      backgroundColor: AppColors.warningSurface,
-                      borderColor: AppColors.warning.withValues(alpha: 0.35),
-                    ),
-                ],
-              ),
-            ],
-          ),
+                    const SizedBox(height: 2),
+                    Text(packText, style: theme.textTheme.bodySmall),
+                  ],
+                ),
+                const SizedBox(width: 4),
+                const Padding(
+                  padding: EdgeInsets.only(top: 2),
+                  child: Icon(
+                    Icons.chevron_right,
+                    size: 18,
+                    color: AppColors.inactive,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                ingredient.isEstimate
+                    ? StatusBadge.estimate()
+                    : StatusBadge.actual(),
+                if (ingredient.isArchived)
+                  StatusBadge.inactive(label: 'Terarsip'),
+                if (wastePct > Decimal.zero)
+                  StatusBadge.inactive(
+                    label:
+                        'Susut ${CurrencyFormatter.formatDecimal(wastePct)}%',
+                  ),
+                if (ingredient.isPriceStale())
+                  StatusBadge.estimate(label: 'Harga > 30 hari'),
+              ],
+            ),
+          ],
         ),
       ),
     );

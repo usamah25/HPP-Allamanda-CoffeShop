@@ -3,8 +3,10 @@ import 'package:allamanda_hpp/core/theme/app_theme.dart';
 import 'package:allamanda_hpp/core/widgets/accent_title.dart';
 import 'package:allamanda_hpp/core/widgets/app_buttons.dart';
 import 'package:allamanda_hpp/core/widgets/bracket_card.dart';
+import 'package:allamanda_hpp/core/widgets/editorial_primitives.dart';
 import 'package:allamanda_hpp/core/widgets/stat_ring.dart';
 import 'package:allamanda_hpp/core/widgets/state_views.dart';
+import 'package:allamanda_hpp/core/widgets/status_badge.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -92,5 +94,56 @@ void main() {
     expect(theme.scaffoldBackgroundColor, AppColors.background);
     expect(theme.colorScheme.primary, AppColors.ink);
     expect(theme.colorScheme.secondary, AppColors.accent);
+  });
+
+  testWidgets('Editorial primitives and StatusBadge factories render cleanly', (
+    tester,
+  ) async {
+    var backTapped = false;
+    await tester.pumpWidget(
+      wrap(
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            EditorialBackButton(onPressed: () => backTapped = true),
+            const SectionMicroLabel('Komponen biaya'),
+            const KeyValueLine(
+              label: 'Bahan baku',
+              subtitle: '18 g × Rp300/g = Rp5.400',
+              value: 'Rp5.400',
+              trailingDetail: '43,5%',
+            ),
+            const EditorialProgressBar(progress: 0.76),
+            Row(
+              children: [
+                EditorialStatusCircle.done(),
+                EditorialStatusCircle.missing(),
+                EditorialStatusCircle.warning(),
+              ],
+            ),
+            Wrap(
+              spacing: 6,
+              children: [
+                StatusBadge.ready(),
+                StatusBadge.missing(),
+                StatusBadge.overhead(),
+                StatusBadge.labor(),
+                StatusBadge.estimate(),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+
+    expect(find.text('KOMPONEN BIAYA'), findsOneWidget);
+    expect(find.text('Bahan baku'), findsOneWidget);
+    expect(find.text('Rp5.400'), findsOneWidget);
+    expect(find.text('43,5%'), findsOneWidget);
+    expect(find.text('Overhead'), findsOneWidget);
+    expect(find.text('Tenaga Kerja'), findsOneWidget);
+
+    await tester.tap(find.byType(EditorialBackButton));
+    expect(backTapped, isTrue);
   });
 }

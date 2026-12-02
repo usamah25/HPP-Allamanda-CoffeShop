@@ -162,15 +162,14 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
 
               return Column(
                 children: [
-                  for (final product in filtered) ...[
-                    _ProductCard(
-                      product: product,
+                  for (var i = 0; i < filtered.length; i++)
+                    _ProductRow(
+                      product: filtered[i],
+                      showDivider: i < filtered.length - 1,
                       onTap: () => context.push(
-                        AppRoutes.productDetail(product.id),
+                        AppRoutes.productDetail(filtered[i].id),
                       ),
                     ),
-                    const SizedBox(height: 12),
-                  ],
                 ],
               );
             },
@@ -181,84 +180,85 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
   }
 }
 
-class _ProductCard extends StatelessWidget {
-  const _ProductCard({
+class _ProductRow extends StatelessWidget {
+  const _ProductRow({
     required this.product,
+    required this.showDivider,
     required this.onTap,
   });
 
   final Product product;
+  final bool showDivider;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    return Card(
-      child: InkWell(
-        key: Key('product_card_${product.id}'),
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              ProductPhotoBox(
-                photoPath: product.photoPath,
-                width: 64,
-                height: 64,
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: Text(
-                            product.name,
-                            style: theme.textTheme.titleMedium,
-                          ),
+    return InkWell(
+      key: Key('product_card_${product.id}'),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        decoration: BoxDecoration(
+          border: showDivider
+              ? const Border(bottom: BorderSide(color: AppColors.line))
+              : null,
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            ProductPhotoBox(
+              photoPath: product.photoPath,
+              width: 56,
+              height: 56,
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          product.name,
+                          style: theme.textTheme.titleMedium,
                         ),
-                        const SizedBox(width: 8),
-                        product.isActive
-                            ? StatusBadge.active()
-                            : StatusBadge.inactive(),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Hasil: ${product.yieldDisplay}',
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: AppColors.accent,
-                        fontWeight: FontWeight.w500,
                       ),
-                    ),
-                    if (product.category != null &&
-                        product.category!.isNotEmpty) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        product.category!,
-                        style: theme.textTheme.bodySmall,
-                      ),
+                      const SizedBox(width: 8),
+                      product.isActive
+                          ? StatusBadge.active()
+                          : StatusBadge.inactive(),
                     ],
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    'Hasil: ${product.yieldDisplay}',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: AppColors.accent,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  if (product.category != null &&
+                      product.category!.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      product.category!,
+                      style: theme.textTheme.bodySmall,
+                    ),
                   ],
-                ),
+                ],
               ),
-              const SizedBox(width: 4),
-              const Padding(
-                padding: EdgeInsets.only(top: 18),
-                child: Icon(
-                  Icons.chevron_right,
-                  size: 20,
-                  color: AppColors.muted,
-                ),
-              ),
-            ],
-          ),
+            ),
+            const SizedBox(width: 6),
+            const Icon(
+              Icons.chevron_right,
+              size: 18,
+              color: AppColors.inactive,
+            ),
+          ],
         ),
       ),
     );

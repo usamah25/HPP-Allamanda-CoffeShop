@@ -5,6 +5,7 @@ import 'package:allamanda_hpp/core/theme/app_colors.dart';
 import 'package:allamanda_hpp/core/widgets/accent_title.dart';
 import 'package:allamanda_hpp/core/widgets/app_buttons.dart';
 import 'package:allamanda_hpp/core/widgets/bracket_card.dart';
+import 'package:allamanda_hpp/core/widgets/editorial_primitives.dart';
 import 'package:allamanda_hpp/core/widgets/state_views.dart';
 import 'package:allamanda_hpp/features/activities/domain/activity_models.dart';
 import 'package:allamanda_hpp/features/activities/presentation/activity_providers.dart';
@@ -207,6 +208,7 @@ class _ResourceAllocationScreenState
 
     return Scaffold(
       appBar: AppBar(
+        leading: const EditorialBackButton(),
         title: const Text('Alokasi Biaya 100%'),
         bottom: const PreferredSize(
           preferredSize: Size.fromHeight(1),

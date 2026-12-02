@@ -129,8 +129,8 @@ class AppErrorView extends StatelessWidget {
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
               color: AppColors.dangerSurface,
-              borderRadius: BorderRadius.circular(AppRadius.card),
-              border: Border.all(color: AppColors.danger.withValues(alpha: 0.35)),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: AppColors.dangerBorder),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -141,27 +141,32 @@ class AppErrorView extends StatelessWidget {
                     const Icon(
                       Icons.error_outline,
                       size: 22,
-                      color: AppColors.danger,
+                      color: AppColors.dangerText,
                     ),
                     const SizedBox(width: AppSpacing.sm),
                     Expanded(
                       child: Text(
                         'Terjadi kendala',
                         style: theme.textTheme.titleMedium?.copyWith(
-                          color: AppColors.danger,
+                          color: AppColors.dangerText,
                         ),
                       ),
                     ),
                   ],
                 ),
                 const SizedBox(height: AppSpacing.sm),
-                Text(message, style: theme.textTheme.bodyMedium),
+                Text(
+                  message,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: AppColors.dangerText,
+                  ),
+                ),
                 if (actionHint != null && actionHint!.isNotEmpty) ...[
                   const SizedBox(height: AppSpacing.sm),
                   Text(
                     actionHint!,
                     style: theme.textTheme.bodySmall?.copyWith(
-                      color: AppColors.ink,
+                      color: AppColors.dangerText,
                     ),
                   ),
                 ],
@@ -181,7 +186,7 @@ class AppErrorView extends StatelessWidget {
   }
 }
 
-/// Inline banner for form-level error display without leaving the current screen.
+/// Inline banner for form-level error display matching `.ban.r` in the HTML UI reference.
 class InlineErrorBanner extends StatelessWidget {
   const InlineErrorBanner({
     super.key,
@@ -198,18 +203,22 @@ class InlineErrorBanner extends StatelessWidget {
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
         color: AppColors.dangerSurface,
-        borderRadius: BorderRadius.circular(AppRadius.input),
-        border: Border.all(color: AppColors.danger.withValues(alpha: 0.35)),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: AppColors.dangerBorder),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Padding(
             padding: EdgeInsets.only(top: 1),
-            child: Icon(Icons.error_outline, size: 18, color: AppColors.danger),
+            child: Icon(
+              Icons.error_outline,
+              size: 18,
+              color: AppColors.dangerText,
+            ),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -219,8 +228,9 @@ class InlineErrorBanner extends StatelessWidget {
                 Text(
                   message,
                   style: theme.textTheme.bodyMedium?.copyWith(
-                    color: AppColors.danger,
+                    color: AppColors.dangerText,
                     fontWeight: FontWeight.w500,
+                    fontSize: 13,
                   ),
                 ),
                 if (actionHint != null && actionHint!.isNotEmpty) ...[
@@ -228,7 +238,7 @@ class InlineErrorBanner extends StatelessWidget {
                   Text(
                     actionHint!,
                     style: theme.textTheme.bodySmall?.copyWith(
-                      color: AppColors.ink,
+                      color: AppColors.dangerText,
                     ),
                   ),
                 ],

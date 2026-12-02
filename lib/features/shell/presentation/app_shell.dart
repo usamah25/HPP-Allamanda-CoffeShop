@@ -64,17 +64,41 @@ class AppShell extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
+        titleSpacing: 20,
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              workspace?.name ?? 'Allamanda HPP',
-              overflow: TextOverflow.ellipsis,
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Flexible(
+                  child: Text(
+                    workspace?.name ?? 'Allamanda HPP',
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w500,
+                      letterSpacing: -0.35,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 3),
+                Container(
+                  width: 5,
+                  height: 5,
+                  decoration: const BoxDecoration(
+                    color: AppColors.accent,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              ],
             ),
             if (workspace != null)
               Text(
                 'Peran: ${workspace.role.label}',
-                style: theme.textTheme.bodySmall,
+                style: theme.textTheme.bodySmall?.copyWith(fontSize: 11.5),
               ),
           ],
         ),
@@ -88,7 +112,11 @@ class AppShell extends ConsumerWidget {
             tooltip: 'Keluar akun',
             constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
             onPressed: () => _confirmSignOut(context, ref),
-            icon: const Icon(Icons.logout_outlined, size: 22),
+            icon: const Icon(
+              Icons.logout_outlined,
+              size: 20,
+              color: AppColors.ink,
+            ),
           ),
         ],
       ),
@@ -143,7 +171,8 @@ class _EditorialBottomNavBar extends StatelessWidget {
           children: List.generate(tabs.length, (index) {
             final tab = tabs[index];
             final isActive = index == currentIndex;
-            final color = isActive ? AppColors.accent : AppColors.muted;
+            final iconColor = isActive ? AppColors.accent : AppColors.inactive;
+            final labelColor = isActive ? AppColors.ink : AppColors.inactive;
 
             return Expanded(
               child: InkWell(
@@ -154,19 +183,26 @@ class _EditorialBottomNavBar extends StatelessWidget {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
+                      const SizedBox(height: 6),
                       Container(
+                        width: 20,
                         height: 2,
-                        color: isActive ? AppColors.accent : Colors.transparent,
+                        decoration: BoxDecoration(
+                          color:
+                              isActive ? AppColors.accent : Colors.transparent,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
                       ),
-                      const SizedBox(height: 8),
-                      Icon(tab.icon, size: 22, color: color),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 6),
+                      Icon(tab.icon, size: 20, color: iconColor),
+                      const SizedBox(height: 3),
                       Text(
                         tab.label,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.bodySmall?.copyWith(
-                          color: color,
+                          fontSize: 10.5,
+                          color: labelColor,
                           fontWeight:
                               isActive ? FontWeight.w500 : FontWeight.w400,
                         ),

@@ -6,7 +6,7 @@ import 'package:allamanda_hpp/core/theme/app_colors.dart';
 import 'package:allamanda_hpp/core/widgets/accent_title.dart';
 import 'package:allamanda_hpp/core/widgets/app_buttons.dart';
 import 'package:allamanda_hpp/core/widgets/bracket_card.dart';
-import 'package:allamanda_hpp/core/widgets/stat_ring.dart';
+import 'package:allamanda_hpp/core/widgets/editorial_primitives.dart';
 import 'package:allamanda_hpp/core/widgets/state_views.dart';
 import 'package:allamanda_hpp/core/widgets/status_badge.dart';
 import 'package:allamanda_hpp/features/auth/domain/auth_models.dart';
@@ -41,16 +41,16 @@ class PeriodReconciliationScreen extends ConsumerWidget {
         ref.invalidate(dataReadinessProvider);
       },
       child: ListView(
-        padding: const EdgeInsets.all(AppSpacing.lg),
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
         children: [
           const AccentTitle(prefix: 'Laporan ', accentWord: 'Rekonsiliasi'),
-          const SizedBox(height: AppSpacing.xs),
+          const SizedBox(height: 4),
           Text(
             'Audit aliran biaya operasional periode ini: setiap rupiah terlacak '
             'sebagai terserap menu, kapasitas menganggur, atau belum dialokasikan.',
             style: theme.textTheme.bodySmall,
           ),
-          const SizedBox(height: AppSpacing.sm),
+          const SizedBox(height: 10),
           // Modular report section strip prepared for FASE 6 expansion
           Wrap(
             spacing: 6,
@@ -63,12 +63,12 @@ class PeriodReconciliationScreen extends ConsumerWidget {
                 borderColor: AppColors.ink,
               ),
               StatusBadge.inactive(label: 'Riwayat & Ekspor (FASE 6)'),
-              StatusBadge.inactive(label: mode.label),
+              StatusBadge.active(label: mode.label),
             ],
           ),
-          const SizedBox(height: AppSpacing.md),
+          const SizedBox(height: 14),
           const PeriodSelectorBar(),
-          const SizedBox(height: AppSpacing.md),
+          const SizedBox(height: 16),
           reconAsync.when(
             loading: () => const AppLoadingView(
               message: 'Memuat laporan rekonsiliasi dari server...',
@@ -142,80 +142,93 @@ class _ReconciliationBody extends ConsumerWidget {
         .where((i) => !i.isArchived && i.isPriceStale())
         .toList(growable: false);
 
+    final statusTitle = recon.isFullyReconciled
+        ? 'Seimbang'
+        : recon.hasUnallocated
+            ? 'Belum teralokasi semua'
+            : 'Periksa rekonsiliasi';
+    final statusColor =
+        recon.isFullyReconciled ? AppColors.success : AppColors.danger;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        // Signature status card matching Screen 11 in HTML UI reference (`.bk`)
         BracketCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          padding: const EdgeInsets.all(18),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text('Total biaya sumber daya', style: theme.textTheme.bodySmall),
-                  recon.isFullyReconciled
-                      ? StatusBadge(
-                          key: const Key('recon_balance_badge'),
-                          label: 'Seimbang',
-                          foregroundColor: AppColors.success,
-                          backgroundColor: AppColors.successSurface,
-                          borderColor: AppColors.success.withValues(alpha: 0.35),
-                        )
-                      : StatusBadge(
-                          key: const Key('recon_balance_badge'),
-                          label: recon.hasUnallocated
-                              ? 'Belum teralokasi semua'
-                              : 'Periksa rekonsiliasi',
-                          foregroundColor: AppColors.danger,
-                          backgroundColor: AppColors.dangerSurface,
-                          borderColor: AppColors.danger.withValues(alpha: 0.35),
-                        ),
-                ],
-              ),
-              const SizedBox(height: 4),
-              Text(
-                _rp(recon.resourceTotal),
-                key: const Key('recon_resource_total'),
-                style: theme.textTheme.displayMedium?.copyWith(
-                  color: AppColors.accent,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const SectionMicroLabel('Status'),
+                    const SizedBox(height: 4),
+                    Text(
+                      statusTitle,
+                      key: const Key('recon_balance_badge'),
+                      style: theme.textTheme.headlineMedium?.copyWith(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w600,
+                        color: statusColor,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const Divider(height: 22),
-              _SummaryRow(
-                label: 'Teralokasi ke aktivitas',
-                value: _rp(recon.allocatedTotal),
-                rowKey: const Key('recon_allocated_total'),
-              ),
-              _SummaryRow(
-                label: 'Belum teralokasi',
-                value: _rp(recon.unallocatedTotal),
-                highlightDanger: recon.hasUnallocated,
-                rowKey: const Key('recon_unallocated_total'),
-              ),
-              const Divider(height: 18),
-              _SummaryRow(
-                label: 'Terserap oleh menu',
-                value: _rp(recon.absorbedTotal),
-                rowKey: const Key('recon_absorbed_total'),
-              ),
-              _SummaryRow(
-                label: 'Kapasitas menganggur',
-                value:
-                    '${_rp(recon.unusedTotal)} (${_num(recon.unusedPercentOfPool, digits: 1)}%)',
-                highlightWarning: recon.isUnusedHigh,
-                rowKey: const Key('recon_unused_total'),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Identitas aliran biaya: sumber daya = teralokasi + belum teralokasi; '
-                'teralokasi = terserap + menganggur.',
-                style: theme.textTheme.bodySmall,
-              ),
+              const SizedBox(width: 12),
+              recon.isFullyReconciled
+                  ? StatusBadge.ready(
+                      label: 'Selisih ${_rp(recon.unallocatedTotal)}',
+                    )
+                  : StatusBadge.missing(
+                      label: 'Belum ${_rp(recon.unallocatedTotal)}',
+                    ),
             ],
           ),
         ),
+        const SizedBox(height: 16),
+        // Full-width hairline-separated summary lines (`.ln`)
+        KeyValueLine(
+          key: const Key('recon_resource_total'),
+          label: 'Total biaya sumber daya',
+          value: _rp(recon.resourceTotal),
+        ),
+        KeyValueLine(
+          key: const Key('recon_allocated_total'),
+          label: 'Teralokasi ke aktivitas',
+          value: _rp(recon.allocatedTotal),
+        ),
+        KeyValueLine(
+          key: const Key('recon_unallocated_total'),
+          label: 'Belum teralokasi',
+          value: _rp(recon.unallocatedTotal),
+          valueColor: recon.hasUnallocated ? AppColors.danger : AppColors.ink,
+        ),
+        KeyValueLine(
+          key: const Key('recon_absorbed_total'),
+          label: 'Terserap oleh menu',
+          value: _rp(recon.absorbedTotal),
+        ),
+        KeyValueLine(
+          key: const Key('recon_unused_total'),
+          label: 'Kapasitas menganggur',
+          value:
+              '${_rp(recon.unusedTotal)} (${_num(recon.unusedPercentOfPool, digits: 1)}%)',
+          valueColor: recon.unusedTotal > Decimal.zero
+              ? AppColors.warning
+              : AppColors.ink,
+          showDivider: false,
+        ),
+        const SizedBox(height: 6),
+        Text(
+          'Identitas aliran biaya: sumber daya = teralokasi + belum teralokasi; '
+          'teralokasi = terserap + menganggur.',
+          style: theme.textTheme.bodySmall,
+        ),
         if (recon.hasUnallocated) ...[
-          const SizedBox(height: AppSpacing.md),
+          const SizedBox(height: 14),
           InlineErrorBanner(
             key: const Key('recon_unallocated_warning'),
             message:
@@ -223,7 +236,7 @@ class _ReconciliationBody extends ConsumerWidget {
             actionHint:
                 'Atur alokasi 100% pada seluruh biaya sumber daya periode ini.',
           ),
-          const SizedBox(height: AppSpacing.sm),
+          const SizedBox(height: 10),
           PrimaryButton(
             key: const Key('recon_fix_unallocated_button'),
             label: 'Atur Alokasi 100%',
@@ -231,7 +244,7 @@ class _ReconciliationBody extends ConsumerWidget {
           ),
         ],
         if (recon.isUnusedHigh) ...[
-          const SizedBox(height: AppSpacing.md),
+          const SizedBox(height: 14),
           _WarningBox(
             boxKey: const Key('recon_unused_high_warning'),
             text:
@@ -240,129 +253,92 @@ class _ReconciliationBody extends ConsumerWidget {
                 'atau volume produksi belum terisi lengkap.',
           ),
         ],
-        const SizedBox(height: AppSpacing.lg),
-        Text('Utilisasi & tarif per aktivitas', style: theme.textTheme.titleLarge),
-        const SizedBox(height: AppSpacing.sm),
-        for (final item in recon.activities) ...[
-          _ActivityReconciliationCard(
-            item: item,
+        const SizedBox(height: 24),
+        const SectionMicroLabel('Utilisasi & tarif per aktivitas'),
+        const SizedBox(height: 6),
+        for (var i = 0; i < recon.activities.length; i++)
+          _ActivityReconciliationRow(
+            item: recon.activities[i],
             mode: mode,
+            showDivider: i < recon.activities.length - 1,
             onFixDenominator: () => context.go(
               mode == CapacityMode.absorbAll
                   ? AppRoutes.productionVolumes
                   : AppRoutes.activityCapacity,
             ),
           ),
-          const SizedBox(height: 10),
-        ],
-        const SizedBox(height: AppSpacing.md),
-        Text('Indikator kualitas data', style: theme.textTheme.titleLarge),
-        const SizedBox(height: AppSpacing.sm),
-        Card(
+        const SizedBox(height: 24),
+        const SectionMicroLabel('Indikator kualitas data'),
+        const SizedBox(height: 8),
+        Container(
           key: const Key('recon_data_quality_card'),
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (readiness != null) ...[
-                  Text(
-                    readiness.totalInputs == 0
-                        ? 'Belum ada data masukan pada periode ini.'
-                        : '${readiness.estimateInputs} dari ${readiness.totalInputs} masukan '
-                            'masih berstatus estimasi'
-                            '${readiness.missingSourceNotes > 0 ? ' (${readiness.missingSourceNotes} tanpa catatan sumber)' : ''}.',
-                    style: theme.textTheme.bodyMedium,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Kelengkapan langkah wajib: '
-                    '${readiness.requiredDoneCount} dari ${readiness.requiredTotalCount} selesai.',
-                    style: theme.textTheme.bodySmall,
-                  ),
-                  const Divider(height: 20),
-                ],
-                Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Usia harga bahan baku',
-                            style: theme.textTheme.titleMedium,
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            staleIngredients.isEmpty
-                                ? 'Semua harga bahan aktif diperbarui dalam 30 hari terakhir.'
-                                : '${staleIngredients.length} bahan aktif memiliki harga > 30 hari belum diperbarui.',
-                            key: const Key('recon_stale_ingredients_text'),
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: staleIngredients.isEmpty
-                                  ? AppColors.muted
-                                  : AppColors.warning,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (staleIngredients.isNotEmpty) ...[
-                      const SizedBox(width: 8),
-                      SecondaryButton(
-                        key: const Key('recon_review_ingredients_button'),
-                        label: 'Periksa',
-                        expand: false,
-                        onPressed: () => context.go(AppRoutes.bahan),
-                      ),
-                    ],
-                  ],
+          width: double.infinity,
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: AppColors.line),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (readiness != null) ...[
+                Text(
+                  readiness.totalInputs == 0
+                      ? 'Belum ada data masukan pada periode ini.'
+                      : '${readiness.estimateInputs} dari ${readiness.totalInputs} masukan '
+                          'masih berstatus estimasi'
+                          '${readiness.missingSourceNotes > 0 ? ' (${readiness.missingSourceNotes} tanpa catatan sumber)' : ''}.',
+                  style: theme.textTheme.bodyMedium,
                 ),
+                const SizedBox(height: 4),
+                Text(
+                  'Kelengkapan langkah wajib: '
+                  '${readiness.requiredDoneCount} dari ${readiness.requiredTotalCount} selesai.',
+                  style: theme.textTheme.bodySmall,
+                ),
+                const Divider(height: 20),
               ],
-            ),
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Usia harga bahan baku',
+                          style: theme.textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          staleIngredients.isEmpty
+                              ? 'Semua harga bahan aktif diperbarui dalam 30 hari terakhir.'
+                              : '${staleIngredients.length} bahan aktif memiliki harga > 30 hari belum diperbarui.',
+                          key: const Key('recon_stale_ingredients_text'),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: staleIngredients.isEmpty
+                                ? AppColors.muted
+                                : AppColors.warning,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (staleIngredients.isNotEmpty) ...[
+                    const SizedBox(width: 8),
+                    SecondaryButton(
+                      key: const Key('recon_review_ingredients_button'),
+                      label: 'Periksa',
+                      expand: false,
+                      onPressed: () => context.go(AppRoutes.bahan),
+                    ),
+                  ],
+                ],
+              ),
+            ],
           ),
         ),
       ],
-    );
-  }
-}
-
-class _SummaryRow extends StatelessWidget {
-  const _SummaryRow({
-    required this.label,
-    required this.value,
-    required this.rowKey,
-    this.highlightDanger = false,
-    this.highlightWarning = false,
-  });
-
-  final String label;
-  final String value;
-  final Key rowKey;
-  final bool highlightDanger;
-  final bool highlightWarning;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final valueColor = highlightDanger
-        ? AppColors.danger
-        : highlightWarning
-            ? AppColors.warning
-            : AppColors.ink;
-
-    return Padding(
-      key: rowKey,
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Row(
-        children: [
-          Expanded(child: Text(label, style: theme.textTheme.bodySmall)),
-          Text(
-            value,
-            style: theme.textTheme.titleMedium?.copyWith(color: valueColor),
-          ),
-        ],
-      ),
     );
   }
 }
@@ -378,35 +354,41 @@ class _WarningBox extends StatelessWidget {
     return Container(
       key: boxKey,
       width: double.infinity,
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
         color: AppColors.warningSurface,
-        borderRadius: BorderRadius.circular(AppRadius.input),
-        border: Border.all(color: AppColors.warning.withValues(alpha: 0.4)),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: AppColors.warningBorder),
       ),
-      child: Text(text, style: Theme.of(context).textTheme.bodySmall),
+      child: Text(
+        text,
+        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: AppColors.warningText,
+            ),
+      ),
     );
   }
 }
 
-class _ActivityReconciliationCard extends StatelessWidget {
-  const _ActivityReconciliationCard({
+class _ActivityReconciliationRow extends StatelessWidget {
+  const _ActivityReconciliationRow({
     required this.item,
     required this.mode,
+    required this.showDivider,
     required this.onFixDenominator,
   });
 
   final ActivityReconciliationItem item;
   final CapacityMode mode;
+  final bool showDivider;
   final VoidCallback onFixDenominator;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final utilPct = item.utilizationPercent;
-    final ringText =
-        utilPct == null ? '—' : '${_num(utilPct, digits: 0)}%';
-    final ringProgress = utilPct == null || utilPct <= Decimal.zero
+    final pctText = utilPct == null ? '—' : '${_num(utilPct, digits: 0)}%';
+    final barProgress = utilPct == null || utilPct <= Decimal.zero
         ? 0.0
         : (utilPct >= Decimal.fromInt(100)
             ? 1.0
@@ -414,93 +396,102 @@ class _ActivityReconciliationCard extends StatelessWidget {
                 .toDecimal(scaleOnInfinitePrecision: 4)
                 .toDouble());
 
-    return Card(
+    final barColor = item.isOverUtilized
+        ? AppColors.danger
+        : item.isUnderUtilized
+            ? AppColors.warning
+            : AppColors.accent;
+
+    return Container(
       key: Key('recon_activity_${item.activityId}'),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                StatRing(
-                  valueText: ringText,
-                  label: 'Utilisasi',
-                  progress: ringProgress,
-                  size: 72,
+      padding: const EdgeInsets.symmetric(vertical: 14),
+      decoration: BoxDecoration(
+        border: showDivider
+            ? const Border(bottom: BorderSide(color: AppColors.line))
+            : null,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      item.activityName,
+                      style: theme.textTheme.titleMedium,
+                    ),
+                    item.isLabor
+                        ? StatusBadge.labor()
+                        : StatusBadge.overhead(),
+                  ],
                 ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 4,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          Text(
-                            item.activityName,
-                            style: theme.textTheme.titleMedium,
-                          ),
-                          StatusBadge.inactive(
-                            label: item.isLabor ? 'Tenaga Kerja' : 'Overhead',
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        describeActivityRateFormula(item, mode),
-                        style: theme.textTheme.bodySmall,
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Terserap ${_rp(item.absorbed)}  ·  Menganggur ${_rp(item.unused)}',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: AppColors.ink,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ],
-                  ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                pctText,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  color: item.isOverUtilized
+                      ? AppColors.danger
+                      : item.isUnderUtilized
+                          ? AppColors.warning
+                          : AppColors.ink,
                 ),
-              ],
-            ),
-            if (item.isRateMissing) ...[
-              const SizedBox(height: 10),
-              InlineErrorBanner(
-                message: mode == CapacityMode.absorbAll
-                    ? 'Volume produksi untuk aktivitas ini masih 0 sehingga tarif belum tersedia.'
-                    : 'Kapasitas bulanan aktivitas ini belum diisi sehingga tarif belum tersedia.',
-              ),
-              const SizedBox(height: 8),
-              SecondaryButton(
-                key: Key('recon_fix_rate_${item.activityId}'),
-                label: mode == CapacityMode.absorbAll
-                    ? 'Isi Volume Produksi'
-                    : 'Isi Kapasitas Driver',
-                onPressed: onFixDenominator,
-              ),
-            ] else if (item.isOverUtilized) ...[
-              const SizedBox(height: 10),
-              _WarningBox(
-                boxKey: Key('recon_over_util_${item.activityId}'),
-                text:
-                    'Pemakaian melebihi kapasitas (${_num(utilPct!, digits: 1)}%) — '
-                    'periksa ulang kapasitas bulanan atau pemakaian driver per menu.',
-              ),
-            ] else if (item.isUnderUtilized) ...[
-              const SizedBox(height: 10),
-              _WarningBox(
-                boxKey: Key('recon_under_util_${item.activityId}'),
-                text:
-                    'Utilisasi rendah (${_num(utilPct!, digits: 1)}% < 60%) — '
-                    'periksa apakah kapasitas bulanan terlalu besar atau volume belum lengkap.',
               ),
             ],
+          ),
+          const SizedBox(height: 8),
+          EditorialProgressBar(progress: barProgress, color: barColor),
+          const SizedBox(height: 8),
+          Text(
+            describeActivityRateFormula(item, mode),
+            style: theme.textTheme.bodySmall,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Terserap ${_rp(item.absorbed)}  ·  Menganggur ${_rp(item.unused)}',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: AppColors.ink,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          if (item.isRateMissing) ...[
+            const SizedBox(height: 10),
+            InlineErrorBanner(
+              message: mode == CapacityMode.absorbAll
+                  ? 'Volume produksi untuk aktivitas ini masih 0 sehingga tarif belum tersedia.'
+                  : 'Kapasitas bulanan aktivitas ini belum diisi sehingga tarif belum tersedia.',
+            ),
+            const SizedBox(height: 8),
+            SecondaryButton(
+              key: Key('recon_fix_rate_${item.activityId}'),
+              label: mode == CapacityMode.absorbAll
+                  ? 'Isi Volume Produksi'
+                  : 'Isi Kapasitas Driver',
+              onPressed: onFixDenominator,
+            ),
+          ] else if (item.isOverUtilized) ...[
+            const SizedBox(height: 10),
+            _WarningBox(
+              boxKey: Key('recon_over_util_${item.activityId}'),
+              text:
+                  'Pemakaian melebihi kapasitas (${_num(utilPct!, digits: 1)}%) — '
+                  'periksa ulang kapasitas bulanan atau pemakaian driver per menu.',
+            ),
+          ] else if (item.isUnderUtilized) ...[
+            const SizedBox(height: 10),
+            _WarningBox(
+              boxKey: Key('recon_under_util_${item.activityId}'),
+              text:
+                  'Utilisasi rendah (${_num(utilPct!, digits: 1)}% < 60%) — '
+                  'periksa apakah kapasitas bulanan terlalu besar atau volume belum lengkap.',
+            ),
           ],
-        ),
+        ],
       ),
     );
   }

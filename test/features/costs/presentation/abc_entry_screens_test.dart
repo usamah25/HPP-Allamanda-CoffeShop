@@ -312,6 +312,8 @@ void main() {
       final scrollable = find.byType(Scrollable).first;
       final submitFinder = find.byKey(const Key('cost_submit_button'));
       await tester.scrollUntilVisible(submitFinder, 200, scrollable: scrollable);
+      await tester.ensureVisible(submitFinder);
+      await tester.pumpAndSettle();
       await tester.tap(submitFinder);
       await tester.pumpAndSettle();
       expect(costRepo.lastCreatedInput, isNull);
@@ -320,10 +322,14 @@ void main() {
       // Tap quick chip "Tagihan" -> populates source_note and submits cleanly
       final chipFinder = find.byKey(const Key('source_chip_Tagihan'));
       await tester.scrollUntilVisible(chipFinder, -200, scrollable: scrollable);
+      await tester.ensureVisible(chipFinder);
+      await tester.pumpAndSettle();
       await tester.tap(chipFinder);
       await tester.pumpAndSettle();
 
       await tester.scrollUntilVisible(submitFinder, 200, scrollable: scrollable);
+      await tester.ensureVisible(submitFinder);
+      await tester.pumpAndSettle();
       await tester.tap(submitFinder);
       await tester.pumpAndSettle();
 

@@ -2,6 +2,7 @@ import 'package:allamanda_hpp/core/errors/app_failure.dart';
 import 'package:allamanda_hpp/core/theme/app_colors.dart';
 import 'package:allamanda_hpp/core/widgets/accent_title.dart';
 import 'package:allamanda_hpp/core/widgets/app_buttons.dart';
+import 'package:allamanda_hpp/core/widgets/editorial_primitives.dart';
 import 'package:allamanda_hpp/core/widgets/state_views.dart';
 import 'package:allamanda_hpp/core/widgets/status_badge.dart';
 import 'package:allamanda_hpp/features/activities/data/activity_repository.dart';
@@ -122,6 +123,7 @@ class _ActivitiesScreenState extends ConsumerState<ActivitiesScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        leading: const EditorialBackButton(),
         title: const Text('Aktivitas & Cost Driver'),
         bottom: const PreferredSize(
           preferredSize: Size.fromHeight(1),
@@ -132,16 +134,16 @@ class _ActivitiesScreenState extends ConsumerState<ActivitiesScreen> {
         color: AppColors.accent,
         onRefresh: () => ref.read(activitiesProvider.notifier).reload(),
         child: ListView(
-          padding: const EdgeInsets.all(AppSpacing.lg),
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
           children: [
             const AccentTitle(prefix: 'Daftar ', accentWord: 'Aktivitas'),
-            const SizedBox(height: AppSpacing.xs),
+            const SizedBox(height: 4),
             Text(
               'Aktivitas adalah pekerjaan atau proses produksi di kedai '
               '(mis. Persiapan bahan, Mesin kopi, Pembuatan minuman, Pengemasan).',
               style: theme.textTheme.bodySmall,
             ),
-            const SizedBox(height: AppSpacing.md),
+            const SizedBox(height: 14),
             PrimaryButton(
               key: const Key('activity_add_button'),
               label: 'Tambah Aktivitas',
@@ -149,13 +151,13 @@ class _ActivitiesScreenState extends ConsumerState<ActivitiesScreen> {
               onPressed: () => _openFormDialog(),
             ),
             if (_actionError != null) ...[
-              const SizedBox(height: AppSpacing.md),
+              const SizedBox(height: 14),
               InlineErrorBanner(
                 message: _actionError!.message,
                 actionHint: _actionError!.actionHint,
               ),
             ],
-            const SizedBox(height: AppSpacing.lg),
+            const SizedBox(height: 20),
             activitiesAsync.when(
               loading: () =>
                   const AppLoadingView(message: 'Memuat daftar aktivitas...'),
@@ -182,80 +184,76 @@ class _ActivitiesScreenState extends ConsumerState<ActivitiesScreen> {
 
                 return Column(
                   children: [
-                    for (final activity in activities) ...[
-                      Card(
-                        child: Padding(
-                          padding: const EdgeInsets.all(14),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      activity.name,
-                                      style: theme.textTheme.titleMedium,
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      'Pemicu biaya: ${activity.driverName}',
-                                      style: theme.textTheme.bodySmall,
-                                    ),
-                                    const SizedBox(height: 8),
-                                    StatusBadge(
-                                      label: activity.costClass.label,
-                                      foregroundColor:
-                                          activity.costClass == CostClass.labor
-                                              ? AppColors.accent
-                                              : AppColors.ink,
-                                      backgroundColor:
-                                          activity.costClass == CostClass.labor
-                                              ? AppColors.warningSurface
-                                              : AppColors.surface,
-                                      borderColor:
-                                          activity.costClass == CostClass.labor
-                                              ? AppColors.accent
-                                                  .withValues(alpha: 0.4)
-                                              : AppColors.line,
-                                    ),
-                                  ],
-                                ),
+                    for (var i = 0; i < activities.length; i++)
+                      Container(
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        decoration: BoxDecoration(
+                          border: i < activities.length - 1
+                              ? const Border(
+                                  bottom: BorderSide(color: AppColors.line),
+                                )
+                              : null,
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    activities[i].name,
+                                    style: theme.textTheme.titleMedium,
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    'Pemicu biaya: ${activities[i].driverName}',
+                                    style: theme.textTheme.bodySmall,
+                                  ),
+                                  const SizedBox(height: 8),
+                                  activities[i].costClass == CostClass.labor
+                                      ? StatusBadge.labor(
+                                          label: activities[i].costClass.label,
+                                        )
+                                      : StatusBadge.overhead(
+                                          label: activities[i].costClass.label,
+                                        ),
+                                ],
                               ),
-                              IconButton(
-                                key: Key('activity_edit_${activity.id}'),
-                                tooltip: 'Ubah aktivitas',
-                                constraints: const BoxConstraints(
-                                  minWidth: 44,
-                                  minHeight: 44,
-                                ),
-                                onPressed: _isMutating
-                                    ? null
-                                    : () => _openFormDialog(existing: activity),
-                                icon: const Icon(Icons.edit_outlined, size: 20),
+                            ),
+                            IconButton(
+                              key: Key('activity_edit_${activities[i].id}'),
+                              tooltip: 'Ubah aktivitas',
+                              constraints: const BoxConstraints(
+                                minWidth: 44,
+                                minHeight: 44,
                               ),
-                              IconButton(
-                                key: Key('activity_delete_${activity.id}'),
-                                tooltip: 'Hapus aktivitas',
-                                constraints: const BoxConstraints(
-                                  minWidth: 44,
-                                  minHeight: 44,
-                                ),
-                                onPressed: _isMutating
-                                    ? null
-                                    : () => _handleDelete(activity),
-                                icon: const Icon(
-                                  Icons.delete_outline,
-                                  size: 20,
-                                  color: AppColors.danger,
-                                ),
+                              onPressed: _isMutating
+                                  ? null
+                                  : () => _openFormDialog(
+                                        existing: activities[i],
+                                      ),
+                              icon: const Icon(Icons.edit_outlined, size: 19),
+                            ),
+                            IconButton(
+                              key: Key('activity_delete_${activities[i].id}'),
+                              tooltip: 'Hapus aktivitas',
+                              constraints: const BoxConstraints(
+                                minWidth: 44,
+                                minHeight: 44,
                               ),
-                            ],
-                          ),
+                              onPressed: _isMutating
+                                  ? null
+                                  : () => _handleDelete(activities[i]),
+                              icon: const Icon(
+                                Icons.delete_outline,
+                                size: 19,
+                                color: AppColors.danger,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                      const SizedBox(height: 10),
-                    ],
                   ],
                 );
               },

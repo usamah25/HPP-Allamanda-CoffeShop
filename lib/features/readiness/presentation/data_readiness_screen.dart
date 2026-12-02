@@ -5,6 +5,7 @@ import 'package:allamanda_hpp/core/theme/app_colors.dart';
 import 'package:allamanda_hpp/core/widgets/accent_title.dart';
 import 'package:allamanda_hpp/core/widgets/app_buttons.dart';
 import 'package:allamanda_hpp/core/widgets/bracket_card.dart';
+import 'package:allamanda_hpp/core/widgets/editorial_primitives.dart';
 import 'package:allamanda_hpp/core/widgets/stat_ring.dart';
 import 'package:allamanda_hpp/core/widgets/state_views.dart';
 import 'package:allamanda_hpp/core/widgets/status_badge.dart';
@@ -164,30 +165,23 @@ class _DataReadinessScreenState extends ConsumerState<DataReadinessScreen> {
       color: AppColors.accent,
       onRefresh: () => ref.read(dataReadinessProvider.notifier).reload(),
       child: ListView(
-        padding: const EdgeInsets.all(AppSpacing.lg),
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
         children: [
-          const AccentTitle(prefix: 'Kesiapan ', accentWord: 'Data'),
-          const SizedBox(height: AppSpacing.xs),
-          Text(
-            'Lengkapi langkah masukan berikut secara bertahap sebelum menghitung HPP.',
-            style: theme.textTheme.bodySmall,
-          ),
-          const SizedBox(height: AppSpacing.md),
           const PeriodSelectorBar(),
           if (_actionError != null) ...[
-            const SizedBox(height: AppSpacing.md),
+            const SizedBox(height: 12),
             InlineErrorBanner(
               message: _actionError!.message,
               actionHint: _actionError!.actionHint,
             ),
           ],
           if (_infoMessage != null) ...[
-            const SizedBox(height: AppSpacing.md),
+            const SizedBox(height: 12),
             Container(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               decoration: BoxDecoration(
                 color: AppColors.successSurface,
-                borderRadius: BorderRadius.circular(AppRadius.input),
+                borderRadius: BorderRadius.circular(8),
                 border: Border.all(
                   color: AppColors.success.withValues(alpha: 0.35),
                 ),
@@ -200,7 +194,7 @@ class _DataReadinessScreenState extends ConsumerState<DataReadinessScreen> {
               ),
             ),
           ],
-          const SizedBox(height: AppSpacing.md),
+          const SizedBox(height: 14),
           readinessAsync.when(
             loading: () => const AppLoadingView(
               message: 'Memeriksa kelengkapan data periode ini...',
@@ -231,79 +225,68 @@ class _DataReadinessScreenState extends ConsumerState<DataReadinessScreen> {
   }) {
     final theme = Theme.of(context);
 
+    final StatusBadge readinessBadge;
+    if (!readiness.ready) {
+      readinessBadge = StatusBadge.missing(
+        key: const Key('readiness_status_badge'),
+        label: 'Belum lengkap',
+      );
+    } else if (readiness.estimateInputs > 0) {
+      readinessBadge = StatusBadge.estimate(
+        key: const Key('readiness_status_badge'),
+        label: '${readiness.estimateInputs}/${readiness.totalInputs} estimasi',
+      );
+    } else {
+      readinessBadge = StatusBadge.ready(
+        key: const Key('readiness_status_badge'),
+        label: 'Siap Hitung',
+      );
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Capacity mode bar (Owner can toggle with confirmation; non-owner sees badge only)
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Mode tarif ABC', style: theme.textTheme.bodySmall),
-                      const SizedBox(height: 4),
-                      StatusBadge(
-                        key: const Key('readiness_capacity_mode_badge'),
-                        label: readiness.capacityMode.label,
-                        foregroundColor: AppColors.ink,
-                        backgroundColor: AppColors.surface,
-                        borderColor: AppColors.line,
-                      ),
-                    ],
-                  ),
-                ),
-                if (isOwner)
-                  SecondaryButton(
-                    key: const Key('readiness_change_mode_button'),
-                    label: 'Ubah Mode',
-                    expand: false,
-                    isLoading: _isMutating,
-                    onPressed: () =>
-                        _confirmChangeCapacityMode(readiness.capacityMode),
-                  ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: AppSpacing.md),
-        // Readiness Gate Summary Card
+        // Readiness Hero inside signature orange L-bracket card (`.bk` + `.rc`)
         BracketCard(
+          padding: const EdgeInsets.all(18),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   StatRing(
                     valueText:
                         '${readiness.requiredDoneCount}/${readiness.requiredTotalCount}',
-                    label: 'Langkah wajib',
+                    label: 'wajib',
                     progress: readiness.requiredProgressFraction,
-                    size: 84,
+                    size: 86,
+                    showStar: false,
+                    labelInside: true,
                   ),
-                  const SizedBox(width: AppSpacing.md),
+                  const SizedBox(width: 16),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        readiness.ready
-                            ? StatusBadge.actual(
-                                key: const Key('readiness_status_badge'),
-                              )
-                            : StatusBadge.estimate(
-                                key: const Key('readiness_status_badge'),
-                              ),
+                        const AccentTitle(
+                          prefix: 'Kesiapan ',
+                          accentWord: 'Data',
+                        ),
+                        const SizedBox(height: 6),
+                        readinessBadge,
                         const SizedBox(height: 6),
                         Text(
                           readiness.ready
                               ? 'Data siap untuk Hitung HPP'
                               : 'Hitung HPP masih dikunci',
-                          style: theme.textTheme.titleLarge,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            color: readiness.ready
+                                ? AppColors.ink
+                                : AppColors.muted,
+                          ),
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(height: 3),
                         Text(
                           readiness.totalInputs == 0
                               ? 'Belum ada data masukan pada periode ini.'
@@ -316,9 +299,12 @@ class _DataReadinessScreenState extends ConsumerState<DataReadinessScreen> {
                   ),
                 ],
               ),
-              const SizedBox(height: AppSpacing.md),
+              const SizedBox(height: 16),
               PrimaryButton(
                 key: const Key('readiness_calculate_button'),
+                icon: readiness.ready
+                    ? Icons.calculate_outlined
+                    : Icons.lock_outline,
                 label: readiness.ready
                     ? 'Data Siap — Hitung HPP'
                     : 'Hitung HPP Dikunci (Lengkapi Data)',
@@ -329,131 +315,175 @@ class _DataReadinessScreenState extends ConsumerState<DataReadinessScreen> {
             ],
           ),
         ),
-        // US-407 Demo data loader (ONLY on empty workspace)
-        if (readiness.isWorkspaceEmpty) ...[
-          const SizedBox(height: AppSpacing.md),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Ingin mencoba alur aplikasi lebih cepat?',
-                    style: theme.textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Workspace masih kosong. Anda dapat memuat data ilustrasi FX-01 '
-                    '(seluruhnya bertanda Estimasi "Data contoh") untuk demo.',
-                    style: theme.textTheme.bodySmall,
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  SecondaryButton(
-                    key: const Key('readiness_seed_demo_button'),
-                    label: 'Muat Data Contoh (FX-01)',
-                    isLoading: _isMutating,
-                    onPressed: _confirmSeedDemo,
-                  ),
-                ],
-              ),
-            ),
+        const SizedBox(height: 14),
+        // Compact capacity mode row (Owner can toggle with confirmation; admin sees badge only)
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: AppColors.line),
           ),
-        ],
-        const SizedBox(height: AppSpacing.lg),
-        Text('Daftar langkah pengisian', style: theme.textTheme.titleLarge),
-        const SizedBox(height: AppSpacing.sm),
-        for (final step in readiness.steps) ...[
-          _ReadinessStepCard(
-            step: step,
-            onTap: _routeForStep(step.key) == null
-                ? null
-                : () => context.go(_routeForStep(step.key)!),
-          ),
-          const SizedBox(height: 10),
-        ],
-      ],
-    );
-  }
-}
-
-class _ReadinessStepCard extends StatelessWidget {
-  const _ReadinessStepCard({
-    required this.step,
-    required this.onTap,
-  });
-
-  final ReadinessStep step;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final badge = switch (step.status) {
-      ReadinessStepStatus.done => StatusBadge(
-          label: step.status.label,
-          foregroundColor: AppColors.success,
-          backgroundColor: AppColors.successSurface,
-          borderColor: AppColors.success.withValues(alpha: 0.35),
-        ),
-      ReadinessStepStatus.missing => StatusBadge(
-          label: step.status.label,
-          foregroundColor: AppColors.danger,
-          backgroundColor: AppColors.dangerSurface,
-          borderColor: AppColors.danger.withValues(alpha: 0.35),
-        ),
-      ReadinessStepStatus.warning => StatusBadge(
-          label: step.status.label,
-          foregroundColor: AppColors.warning,
-          backgroundColor: AppColors.warningSurface,
-          borderColor: AppColors.warning.withValues(alpha: 0.35),
-        ),
-    };
-
-    return Card(
-      child: InkWell(
-        key: Key('readiness_step_${step.key}'),
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(14),
           child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Text(step.label, style: theme.textTheme.titleMedium),
-                        badge,
-                        StatusBadge.inactive(
-                          label: step.required ? 'Wajib' : 'Opsional',
-                        ),
-                      ],
+                    const SectionMicroLabel('Mode tarif ABC'),
+                    const SizedBox(height: 5),
+                    StatusBadge.active(
+                      key: const Key('readiness_capacity_mode_badge'),
+                      label: readiness.capacityMode.label,
                     ),
-                    const SizedBox(height: 6),
-                    Text(step.detail, style: theme.textTheme.bodySmall),
                   ],
                 ),
               ),
-              if (onTap != null) ...[
-                const SizedBox(width: 8),
-                const Padding(
-                  padding: EdgeInsets.only(top: 10),
-                  child: Icon(
-                    Icons.chevron_right,
-                    size: 20,
-                    color: AppColors.muted,
-                  ),
+              if (isOwner)
+                SecondaryButton(
+                  key: const Key('readiness_change_mode_button'),
+                  label: 'Ubah Mode',
+                  expand: false,
+                  isLoading: _isMutating,
+                  onPressed: () =>
+                      _confirmChangeCapacityMode(readiness.capacityMode),
                 ),
-              ],
             ],
           ),
+        ),
+        // US-407 Demo data loader (ONLY on empty workspace)
+        if (readiness.isWorkspaceEmpty) ...[
+          const SizedBox(height: 14),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: AppColors.line),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Ingin mencoba alur aplikasi lebih cepat?',
+                  style: theme.textTheme.titleMedium,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Workspace masih kosong. Anda dapat memuat data ilustrasi FX-01 '
+                  '(seluruhnya bertanda Estimasi "Data contoh") untuk demo.',
+                  style: theme.textTheme.bodySmall,
+                ),
+                const SizedBox(height: 14),
+                SecondaryButton(
+                  key: const Key('readiness_seed_demo_button'),
+                  label: 'Muat Data Contoh (FX-01)',
+                  isLoading: _isMutating,
+                  onPressed: _confirmSeedDemo,
+                ),
+              ],
+            ),
+          ),
+        ],
+        const SizedBox(height: 22),
+        const SectionMicroLabel('Daftar langkah pengisian'),
+        const SizedBox(height: 6),
+        for (var i = 0; i < readiness.steps.length; i++)
+          _ReadinessStepRow(
+            step: readiness.steps[i],
+            showDivider: i < readiness.steps.length - 1,
+            onTap: _routeForStep(readiness.steps[i].key) == null
+                ? null
+                : () => context.go(_routeForStep(readiness.steps[i].key)!),
+          ),
+      ],
+    );
+  }
+}
+
+class _ReadinessStepRow extends StatelessWidget {
+  const _ReadinessStepRow({
+    required this.step,
+    required this.showDivider,
+    required this.onTap,
+  });
+
+  final ReadinessStep step;
+  final bool showDivider;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final circle = switch (step.status) {
+      ReadinessStepStatus.done => EditorialStatusCircle.done(),
+      ReadinessStepStatus.missing => EditorialStatusCircle.missing(),
+      ReadinessStepStatus.warning => EditorialStatusCircle.warning(),
+    };
+
+    final statusBadge = switch (step.status) {
+      ReadinessStepStatus.done => StatusBadge.ready(label: step.status.label),
+      ReadinessStepStatus.missing =>
+        StatusBadge.missing(label: step.status.label),
+      ReadinessStepStatus.warning =>
+        StatusBadge.estimate(label: step.status.label),
+    };
+
+    return InkWell(
+      key: Key('readiness_step_${step.key}'),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 13),
+        decoration: BoxDecoration(
+          border: showDivider
+              ? const Border(bottom: BorderSide(color: AppColors.line))
+              : null,
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            circle,
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          step.label,
+                          style: theme.textTheme.titleMedium,
+                        ),
+                      ),
+                      if (!step.required) ...[
+                        const SizedBox(width: 6),
+                        Text(
+                          '· Opsional',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            fontSize: 11,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  Text(step.detail, style: theme.textTheme.bodySmall),
+                ],
+              ),
+            ),
+            const SizedBox(width: 10),
+            statusBadge,
+            if (onTap != null) ...[
+              const SizedBox(width: 4),
+              const Icon(
+                Icons.chevron_right,
+                size: 18,
+                color: AppColors.inactive,
+              ),
+            ],
+          ],
         ),
       ),
     );

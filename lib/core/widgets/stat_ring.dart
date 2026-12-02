@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:allamanda_hpp/core/theme/app_colors.dart';
 import 'package:flutter/material.dart';
 
-/// Signature editorial statistic ring with light-gray track, orange arc, and top star accent.
+/// Signature editorial statistic ring with soft `#F8F8F8` interior, thin track, and orange arc.
 class StatRing extends StatelessWidget {
   const StatRing({
     super.key,
@@ -11,6 +11,8 @@ class StatRing extends StatelessWidget {
     required this.label,
     required this.progress,
     this.size = 92,
+    this.showStar = true,
+    this.labelInside = false,
   });
 
   final String valueText;
@@ -19,6 +21,8 @@ class StatRing extends StatelessWidget {
   /// Visual fill fraction clamped between `0.0` and `1.0`.
   final double progress;
   final double size;
+  final bool showStar;
+  final bool labelInside;
 
   @override
   Widget build(BuildContext context) {
@@ -28,44 +32,70 @@ class StatRing extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const CustomPaint(
-          size: Size(10, 10),
-          painter: _FourPointStarPainter(color: AppColors.accent),
-        ),
-        const SizedBox(height: 6),
+        if (showStar) ...[
+          const CustomPaint(
+            size: Size(10, 10),
+            painter: _FourPointStarPainter(color: AppColors.accent),
+          ),
+          const SizedBox(height: 6),
+        ],
         SizedBox(
           width: size,
           height: size,
           child: CustomPaint(
             painter: _RingPainter(
               progress: clamped,
-              trackColor: AppColors.line,
+              fillColor: const Color(0xFFF8F8F8),
+              trackColor: const Color(0xFFECECEC),
               progressColor: AppColors.accent,
-              strokeWidth: 4,
+              trackWidth: 2,
+              progressWidth: 4.5,
             ),
             child: Center(
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    valueText,
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w300,
-                      color: AppColors.ink,
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        valueText,
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          fontSize: labelInside ? 20 : null,
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.ink,
+                          height: 1.1,
+                        ),
+                      ),
                     ),
-                  ),
+                    if (labelInside && label.isNotEmpty) ...[
+                      const SizedBox(height: 1),
+                      Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontSize: 10,
+                          color: AppColors.muted,
+                          height: 1.1,
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               ),
             ),
           ),
         ),
-        const SizedBox(height: 8),
-        Text(
-          label,
-          textAlign: TextAlign.center,
-          style: theme.textTheme.bodySmall,
-        ),
+        if (!labelInside && label.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Text(
+            label,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodySmall,
+          ),
+        ],
       ],
     );
   }
@@ -74,32 +104,41 @@ class StatRing extends StatelessWidget {
 class _RingPainter extends CustomPainter {
   const _RingPainter({
     required this.progress,
+    required this.fillColor,
     required this.trackColor,
     required this.progressColor,
-    required this.strokeWidth,
+    required this.trackWidth,
+    required this.progressWidth,
   });
 
   final double progress;
+  final Color fillColor;
   final Color trackColor;
   final Color progressColor;
-  final double strokeWidth;
+  final double trackWidth;
+  final double progressWidth;
 
   @override
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
-    final radius = (math.min(size.width, size.height) - strokeWidth) / 2;
+    final radius = (math.min(size.width, size.height) - progressWidth) / 2;
+
+    final fillPaint = Paint()
+      ..color = fillColor
+      ..style = PaintingStyle.fill;
 
     final trackPaint = Paint()
       ..color = trackColor
       ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeWidth;
+      ..strokeWidth = trackWidth;
 
     final progressPaint = Paint()
       ..color = progressColor
       ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeWidth
+      ..strokeWidth = progressWidth
       ..strokeCap = StrokeCap.round;
 
+    canvas.drawCircle(center, radius, fillPaint);
     canvas.drawCircle(center, radius, trackPaint);
     if (progress > 0) {
       canvas.drawArc(
@@ -115,9 +154,11 @@ class _RingPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _RingPainter oldDelegate) {
     return oldDelegate.progress != progress ||
+        oldDelegate.fillColor != fillColor ||
         oldDelegate.trackColor != trackColor ||
         oldDelegate.progressColor != progressColor ||
-        oldDelegate.strokeWidth != strokeWidth;
+        oldDelegate.trackWidth != trackWidth ||
+        oldDelegate.progressWidth != progressWidth;
   }
 }
 

@@ -72,8 +72,10 @@ class _RouterRefreshListenable extends ChangeNotifier {
 
 final appRouterProvider = Provider<GoRouter>((ref) {
   final refreshListenable = ref.watch(_routerRefreshProvider);
+  final rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'root');
 
   final router = GoRouter(
+    navigatorKey: rootNavigatorKey,
     initialLocation: AppRoutes.beranda,
     refreshListenable: refreshListenable,
     redirect: (context, state) {
@@ -158,21 +160,25 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                 builder: (context, state) => const IngredientsScreen(),
                 routes: [
                   GoRoute(
+                    parentNavigatorKey: rootNavigatorKey,
                     path: 'kategori',
                     builder: (context, state) =>
                         const IngredientCategoriesScreen(),
                   ),
                   GoRoute(
+                    parentNavigatorKey: rootNavigatorKey,
                     path: 'baru',
                     builder: (context, state) => const IngredientFormScreen(),
                   ),
                   GoRoute(
+                    parentNavigatorKey: rootNavigatorKey,
                     path: ':id',
                     builder: (context, state) => IngredientDetailScreen(
                       ingredientId: state.pathParameters['id']!,
                     ),
                     routes: [
                       GoRoute(
+                        parentNavigatorKey: rootNavigatorKey,
                         path: 'edit',
                         builder: (context, state) => IngredientFormScreen(
                           ingredientId: state.pathParameters['id']!,
@@ -191,22 +197,26 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                 builder: (context, state) => const ProductsScreen(),
                 routes: [
                   GoRoute(
+                    parentNavigatorKey: rootNavigatorKey,
                     path: 'menu/baru',
                     builder: (context, state) => const ProductFormScreen(),
                   ),
                   GoRoute(
+                    parentNavigatorKey: rootNavigatorKey,
                     path: 'menu/:id',
                     builder: (context, state) => ProductDetailScreen(
                       productId: state.pathParameters['id']!,
                     ),
                     routes: [
                       GoRoute(
+                        parentNavigatorKey: rootNavigatorKey,
                         path: 'edit',
                         builder: (context, state) => ProductFormScreen(
                           productId: state.pathParameters['id']!,
                         ),
                       ),
                       GoRoute(
+                        parentNavigatorKey: rootNavigatorKey,
                         path: 'resep',
                         builder: (context, state) => RecipeEditorScreen(
                           productId: state.pathParameters['id']!,
@@ -225,25 +235,30 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                 builder: (context, state) => const AbcHubScreen(),
                 routes: [
                   GoRoute(
+                    parentNavigatorKey: rootNavigatorKey,
                     path: 'aktivitas',
                     builder: (context, state) => const ActivitiesScreen(),
                   ),
                   GoRoute(
+                    parentNavigatorKey: rootNavigatorKey,
                     path: 'sumber-daya',
                     builder: (context, state) => const ResourceCostsScreen(),
                     routes: [
                       GoRoute(
+                        parentNavigatorKey: rootNavigatorKey,
                         path: 'baru',
                         builder: (context, state) =>
                             const ResourceCostFormScreen(),
                       ),
                       GoRoute(
+                        parentNavigatorKey: rootNavigatorKey,
                         path: ':id/edit',
                         builder: (context, state) => ResourceCostFormScreen(
                           costId: state.pathParameters['id']!,
                         ),
                       ),
                       GoRoute(
+                        parentNavigatorKey: rootNavigatorKey,
                         path: ':id/alokasi',
                         builder: (context, state) => ResourceAllocationScreen(
                           resourceCostId: state.pathParameters['id']!,
@@ -252,15 +267,18 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                     ],
                   ),
                   GoRoute(
+                    parentNavigatorKey: rootNavigatorKey,
                     path: 'kapasitas',
                     builder: (context, state) => const ActivityCapacityScreen(),
                   ),
                   GoRoute(
+                    parentNavigatorKey: rootNavigatorKey,
                     path: 'pemakaian',
                     builder: (context, state) =>
                         const ProductActivityUsageScreen(),
                   ),
                   GoRoute(
+                    parentNavigatorKey: rootNavigatorKey,
                     path: 'volume',
                     builder: (context, state) =>
                         const ProductionVolumesScreen(),
