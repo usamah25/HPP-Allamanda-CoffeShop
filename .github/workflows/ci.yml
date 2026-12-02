@@ -28,5 +28,5 @@ jobs:
       - uses: supabase/setup-cli@v1
       - run: supabase start
       - run: supabase db reset
-      - run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/tests/golden_abc.sql
+      - run: PGOPTIONS="-c role=service_role" psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/tests/golden_abc.sql
       - run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/tests/rls_test.sql
