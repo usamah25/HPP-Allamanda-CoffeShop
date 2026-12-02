@@ -31,6 +31,14 @@ Status: `ASUMSI` (dipakai sampai klien menjawab), `FINAL` (sudah dikonfirmasi). 
 | D-20 | Hasil RPC `hpp_calculate` / `period_reconciliation` (jsonb) hanya untuk tampilan. `postgrest` mendekode angka JSON berpecahan menjadi `double` sebelum kode aplikasi berjalan (diverifikasi di `test/core/json/jsonb_precision_test.dart`), sehingga presisi `NUMERIC` tidak terjamin. Hasil tidak dipakai untuk perhitungan, tidak dikirim balik, tidak disimpan; perhitungan dan riwayat tetap di PostgreSQL `NUMERIC`. Tidak ada migrasi wrapper | FINAL (konfirmasi pemilik proyek, GATE 4) |
 | D-21 | Validasi FX-02 memisahkan tiga toleransi: Tingkat 1 oracle↔PostgreSQL `≤ Rp0,000001` dan identitas `resource_total = allocated_total + unallocated_total`, `allocated_total = absorbed_total + unused_total`; Tingkat 2 Excel template `≤ Rp1`; Tingkat 3 bisnis/lapangan | Tingkat 1–2 FINAL (konfirmasi pemilik proyek, GATE 4); toleransi Tingkat 3 (`≤ 5%`, ideal `≤ 1–2%`) **ASUMSI** sampai Q-21 dijawab |
 
+## Keputusan teknis FASE 6 (detail: `docs/12-PHASE-6-IMPLEMENTATION-PLAN.md`)
+| ID | Keputusan | Status |
+|---|---|---|
+| D-22 | Migrasi aditif `0006_phase6_history_hardening.sql` menambah dua indeks komposit pada `public.calculations` (`idx_calculations_ws_period_calc_at`, `idx_calculations_ws_product_period`) serta trigger `trg_calc_no_delete` (`forbid_calculation_delete()`) yang menolak `DELETE` langsung sambil mempertahankan `ON DELETE CASCADE` ketika workspace dihapus. Migrasi `0001`–`0005` tetap beku | FINAL (konfirmasi pemilik proyek, P6-02) |
+| D-23 | Pengaturan `workspaces.rounding_step` mengikuti RLS aktual: hanya peran `owner` yang dapat mengubah (dengan default sistem `1` sesuai `0001_init.sql`, opsi cepat `1`/`100`/`500`/`1000` per `D-06`), sedangkan `admin` melihat kelipatan aktif secara baca-saja dan tetap dapat menyimpan riwayat via `save_calculation` | FINAL (konfirmasi pemilik proyek, P6-03) |
+| D-24 | Paket FASE 6 terverifikasi kompatibel dengan Dart `3.10.8` / Flutter `3.38.9` tanpa konflik transitif: `fl_chart ^1.3.2` (MIT), `pdf ^3.12.0` (Apache-2.0) + font lokal `Outfit` (SIL OFL 1.1), `printing ^5.14.3` (Apache-2.0), `excel ^4.0.6` (MIT, wajib `excel.encode()`, dilarang `excel.save()`), `share_plus ^13.3.1` (Android/IO), dan `web ^1.1.1` (Chrome Web Blob download). Ekspor mencakup Laporan Periode dan Lembar Rincian Satu Snapshot HPP | FINAL (konfirmasi pemilik proyek, P6-04 & P6-05) |
+| D-25 | Revisi snapshot diperbolehkan dalam periode yang sama tanpa menimpa snapshot lama (`P6-06`); jika hasil HPP, metode, persentase, dan harga jual identik dengan snapshot terakhir produk pada periode yang sama, UI menampilkan dialog konfirmasi sebelum menyimpan baris baru | FINAL (konfirmasi pemilik proyek, P6-06) |
+
 ## Pertanyaan PRD §8 (dengan asumsi sementara)
 | ID | Pertanyaan | Asumsi sementara |
 |---|---|---|
