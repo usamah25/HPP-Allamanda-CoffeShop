@@ -1,6 +1,7 @@
 import 'package:allamanda_hpp/core/errors/app_failure.dart';
 import 'package:allamanda_hpp/core/period/period_provider.dart';
 import 'package:allamanda_hpp/core/supabase/supabase_provider.dart';
+import 'package:allamanda_hpp/features/abc_inputs/presentation/abc_input_providers.dart';
 import 'package:allamanda_hpp/features/activities/presentation/activity_providers.dart';
 import 'package:allamanda_hpp/features/auth/domain/auth_models.dart';
 import 'package:allamanda_hpp/features/auth/presentation/auth_providers.dart';
@@ -65,6 +66,9 @@ class DataReadinessController extends AsyncNotifier<DataReadiness> {
     ref.invalidate(productsProvider);
     ref.invalidate(activitiesProvider);
     ref.invalidate(resourceCostsProvider);
+    ref.invalidate(activityCapacitiesProvider);
+    ref.invalidate(productUsagesProvider);
+    ref.invalidate(productionVolumesProvider);
     await reload();
   }
 

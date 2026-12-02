@@ -146,7 +146,9 @@ class _DataReadinessScreenState extends ConsumerState<DataReadinessScreen> {
       'menu' || 'resep' => AppRoutes.resep,
       'aktivitas' => AppRoutes.activities,
       'sumber_daya' || 'alokasi' => AppRoutes.resourceCosts,
-      'kapasitas' || 'pemakaian' || 'volume' => AppRoutes.abc,
+      'kapasitas' => AppRoutes.activityCapacity,
+      'pemakaian' => AppRoutes.productActivityUsage,
+      'volume' => AppRoutes.productionVolumes,
       _ => null,
     };
   }
