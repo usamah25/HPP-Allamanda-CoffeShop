@@ -12,6 +12,9 @@ import 'package:allamanda_hpp/features/products/presentation/product_detail_scre
 import 'package:allamanda_hpp/features/products/presentation/product_form_screen.dart';
 import 'package:allamanda_hpp/features/products/presentation/product_providers.dart';
 import 'package:allamanda_hpp/features/readiness/presentation/readiness_providers.dart';
+import 'package:allamanda_hpp/features/recipes/data/recipe_repository.dart';
+import 'package:allamanda_hpp/features/recipes/domain/recipe_models.dart';
+import 'package:allamanda_hpp/features/recipes/presentation/recipe_providers.dart';
 import 'package:decimal/decimal.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -210,6 +213,27 @@ class _FakeProductRepository implements ProductRepository {
       'https://example.invalid/$photoPath';
 }
 
+class _StubRecipeRepo implements RecipeRepository {
+  @override
+  Future<RecipeMaterialBreakdown> getMaterialBreakdown({
+    required String productId,
+  }) async {
+    return RecipeMaterialBreakdown(
+      isPreview: true,
+      productId: productId,
+      productName: 'Menu',
+      yieldQty: Decimal.one,
+      yieldLabel: 'gelas',
+      items: const [],
+      materialTotal: Decimal.zero,
+      materialPerUnit: Decimal.zero,
+    );
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();
+}
+
 void main() {
   Widget buildApp(
     _FakeProductRepository repo, {
@@ -221,6 +245,7 @@ void main() {
         workspaceRepositoryProvider.overrideWithValue(_StubWorkspaceRepo()),
         readinessRepositoryProvider.overrideWithValue(StubReadinessRepository()),
         productRepositoryProvider.overrideWithValue(repo),
+        recipeRepositoryProvider.overrideWithValue(_StubRecipeRepo()),
         if (picker != null)
           productPhotoPickerProvider.overrideWithValue(picker),
       ],
