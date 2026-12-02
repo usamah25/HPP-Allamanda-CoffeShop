@@ -15,6 +15,7 @@ import 'package:allamanda_hpp/features/ingredients/presentation/ingredient_categ
 import 'package:allamanda_hpp/features/ingredients/presentation/ingredient_detail_screen.dart';
 import 'package:allamanda_hpp/features/ingredients/presentation/ingredient_form_screen.dart';
 import 'package:allamanda_hpp/features/ingredients/presentation/ingredients_screen.dart';
+import 'package:allamanda_hpp/features/pricing/presentation/pricing_screen.dart';
 import 'package:allamanda_hpp/features/products/presentation/product_detail_screen.dart';
 import 'package:allamanda_hpp/features/products/presentation/product_form_screen.dart';
 import 'package:allamanda_hpp/features/products/presentation/products_screen.dart';
@@ -56,6 +57,11 @@ abstract final class AppRoutes {
   static String hppCalculation({String? productId}) => productId == null
       ? '/hitung'
       : '/hitung?productId=${Uri.encodeQueryComponent(productId)}';
+
+  /// Root-level (outside the tab shell) Harga Jual recommendation screen (US-601).
+  static String pricing({String? productId}) => productId == null
+      ? '/hitung/harga'
+      : '/hitung/harga?productId=${Uri.encodeQueryComponent(productId)}';
 }
 
 final _routerRefreshProvider = Provider<_RouterRefreshListenable>((ref) {
@@ -137,6 +143,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/hitung',
         builder: (context, state) => HppCalculationScreen(
+          initialProductId: state.uri.queryParameters['productId'],
+        ),
+      ),
+      GoRoute(
+        path: '/hitung/harga',
+        builder: (context, state) => PricingScreen(
           initialProductId: state.uri.queryParameters['productId'],
         ),
       ),

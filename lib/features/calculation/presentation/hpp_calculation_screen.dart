@@ -216,8 +216,8 @@ class _Body extends ConsumerWidget {
         ),
         const SizedBox(height: 20),
         Text(
-          'Rekomendasi harga jual dan penyimpanan riwayat akan tersedia pada pembaruan berikutnya. '
-          'Angka di layar ini adalah pratinjau; riwayat resmi disimpan server.',
+          'Angka di layar ini adalah pratinjau langsung dari server. '
+          'Lanjutkan ke Rekomendasi Harga Jual untuk menentukan harga jual dan menyimpan riwayat resmi.',
           style: theme.textTheme.bodySmall,
         ),
       ],
@@ -405,6 +405,15 @@ class _ResultView extends ConsumerWidget {
               showDivider: i < result.overheadLines.length - 1,
             ),
         ],
+        const SizedBox(height: 24),
+        PrimaryButton(
+          key: const Key('hpp_to_pricing_button'),
+          label: 'Tentukan Harga Jual',
+          icon: Icons.sell_outlined,
+          onPressed: () => context.push(
+            AppRoutes.pricing(productId: product.id),
+          ),
+        ),
       ],
     );
   }
