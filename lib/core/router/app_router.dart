@@ -11,6 +11,7 @@ import 'package:allamanda_hpp/features/costs/presentation/abc_hub_screen.dart';
 import 'package:allamanda_hpp/features/costs/presentation/resource_allocation_screen.dart';
 import 'package:allamanda_hpp/features/costs/presentation/resource_cost_form_screen.dart';
 import 'package:allamanda_hpp/features/costs/presentation/resource_costs_screen.dart';
+import 'package:allamanda_hpp/features/history/presentation/calculation_detail_screen.dart';
 import 'package:allamanda_hpp/features/ingredients/presentation/ingredient_categories_screen.dart';
 import 'package:allamanda_hpp/features/ingredients/presentation/ingredient_detail_screen.dart';
 import 'package:allamanda_hpp/features/ingredients/presentation/ingredient_form_screen.dart';
@@ -21,7 +22,7 @@ import 'package:allamanda_hpp/features/products/presentation/product_form_screen
 import 'package:allamanda_hpp/features/products/presentation/products_screen.dart';
 import 'package:allamanda_hpp/features/readiness/presentation/data_readiness_screen.dart';
 import 'package:allamanda_hpp/features/recipes/presentation/recipe_editor_screen.dart';
-import 'package:allamanda_hpp/features/reconciliation/presentation/period_reconciliation_screen.dart';
+import 'package:allamanda_hpp/features/reports/presentation/reports_hub_screen.dart';
 import 'package:allamanda_hpp/features/shell/presentation/app_shell.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -52,6 +53,7 @@ abstract final class AppRoutes {
   static const String productActivityUsage = '/abc/pemakaian';
   static const String productionVolumes = '/abc/volume';
   static const String laporan = '/laporan';
+  static String calculationDetail(String id) => '/laporan/riwayat/$id';
 
   /// Root-level (outside the tab shell) Hitung HPP screen (US-502).
   static String hppCalculation({String? productId}) => productId == null
@@ -303,7 +305,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: AppRoutes.laporan,
-                builder: (context, state) => const PeriodReconciliationScreen(),
+                builder: (context, state) => const ReportsHubScreen(),
+                routes: [
+                  GoRoute(
+                    parentNavigatorKey: rootNavigatorKey,
+                    path: 'riwayat/:id',
+                    builder: (context, state) => CalculationDetailScreen(
+                      calculationId: state.pathParameters['id']!,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
