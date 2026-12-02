@@ -26,11 +26,14 @@ Mengikuti rencana sprint PRD §6. Setiap story punya acceptance criteria (AC). U
   AC: foto dikompres ≤ ±200 KB; hapus menu meminta konfirmasi.
 
 ## Sprint 4 — Resep dan Aktivitas (input data ABC)
-- **US-401** Resep: bahan + takaran satuan dasar + susut bahan. AC: resep ≥ 1 bahan; biaya per baris tampil.
-- **US-402** CRUD aktivitas (jenis labor/overhead, nama driver).
-- **US-403** Biaya sumber daya per bulan + **alokasi persentase ke aktivitas**. AC: total 100% tepat; UI menghitung sisa otomatis di baris terakhir; simpan ditolak bila ≠ 100%.
+- **US-401** Resep: bahan + takaran satuan dasar + susut bahan + pratinjau biaya bahan dari server (`recipe_material_breakdown`). AC: resep ≥ 1 bahan; biaya per baris tampil sebagai pratinjau; sama persis dengan `hpp_calculate().material_cost`.
+- **US-402** CRUD aktivitas (jenis labor/overhead, nama driver). AC: hapus aktivitas yang masih memiliki alokasi, pemakaian, atau kapasitas diblokir dengan pesan jelas (tanpa auto-cascade senyap).
+- **US-403** Biaya sumber daya per bulan + **alokasi persentase ke aktivitas**. AC: total 100% tepat; UI menghitung sisa otomatis di baris terakhir; simpan nonaktif bila ≠ 100%; mutasi alokasi hanya melalui RPC `save_allocations()`.
 - **US-404** Kapasitas driver per aktivitas per bulan dan pemakaian driver per batch per menu.
 - **US-405** Volume produksi per menu per bulan.
+- **US-406** Kesiapan data (`data_readiness`): ringkasan 10 langkah dengan status selesai/kurang/peringatan, tombol menuju layar yang perlu dilengkapi, proporsi masukan estimasi & catatan sumber kosong, pengunci hitung HPP saat belum lengkap, serta tombol ganti `capacity_mode` khusus owner. Dipasang pada tab Beranda sebagai pengganti sementara dashboard (US-203 tetap ditunda).
+- **US-407** Muat data contoh (`seed_demo_data`): satu tombol untuk memuat data ilustrasi FX-01 ke workspace kosong; seluruh baris bertanda `is_estimate = true` dengan `source_note = 'Data contoh'`.
+- **US-408** *(Backlog — ditunda, jangan dikerjakan di Fase 4)* "Salin dari bulan lalu" untuk biaya sumber daya, kapasitas, dan volume produksi.
 
 ## Sprint 5 — Mesin hitung ABC (gerbang akurasi)
 - **US-501** Migrasi + `golden_abc.sql` dijalankan di Supabase lokal. AC: "ALL GOLDEN TESTS PASSED"; `tools/test_reference.py` OK; ini **gerbang** sebelum UI hitung.

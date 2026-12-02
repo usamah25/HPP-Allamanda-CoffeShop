@@ -70,8 +70,7 @@ lib/
     auth/ dashboard/ ingredients/ products/ recipes/
     activities/ costs/ calculation/ pricing/ history/ reports/
       data/ domain/ presentation/    # tiap fitur
-supabase/migrations/  supabase/tests/golden_abc.sql  supabase/tests/rls_test.sql
-supabase/seeds/demo_seed.sql   # demo seed terpisah, hanya dijalankan eksplisit di dev/test
+supabase/migrations/  supabase/tests/golden_abc.sql  supabase/tests/rls_test.sql  supabase/tests/data_entry_test.sql
 tools/                # abc_reference.py (oracle eksak), fixtures.py, test_reference.py, gen_golden.py,
                       # build_template.py, import_template.py (template Excel <-> oracle), gen_demo_seed.py
 test/                 # cerminkan struktur lib/
