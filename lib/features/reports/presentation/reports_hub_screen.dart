@@ -1,8 +1,8 @@
 import 'package:allamanda_hpp/core/theme/app_colors.dart';
 import 'package:allamanda_hpp/core/widgets/accent_title.dart';
-import 'package:allamanda_hpp/core/widgets/state_views.dart';
 import 'package:allamanda_hpp/features/history/presentation/calculation_history_tab.dart';
 import 'package:allamanda_hpp/features/reconciliation/presentation/period_reconciliation_screen.dart';
+import 'package:allamanda_hpp/features/reports/presentation/cost_trends_tab.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -107,16 +107,7 @@ class _ReportsHubScreenState extends ConsumerState<ReportsHubScreen> {
             ReportsHubTab.reconciliation =>
               const PeriodReconciliationScreen(embedded: true),
             ReportsHubTab.history => const CalculationHistoryTab(),
-            ReportsHubTab.analytics => const Padding(
-                padding: EdgeInsets.all(20),
-                child: AppEmptyView(
-                  icon: Icons.insights_outlined,
-                  title: 'Analisis & Ekspor',
-                  description:
-                      'Grafik komposisi biaya, tren bulanan, dan ekspor PDF/Excel '
-                      'akan hadir pada tahap berikutnya.',
-                ),
-              ),
+            ReportsHubTab.analytics => const CostTrendsTab(),
           },
         ),
       ],
