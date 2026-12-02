@@ -298,6 +298,18 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                   ),
                 ],
                 const SizedBox(height: AppSpacing.md),
+                if (product.isActive) ...[
+                  SecondaryButton(
+                    key: const Key('product_calculate_hpp_button'),
+                    label: 'Hitung HPP Menu Ini',
+                    onPressed: _isMutating
+                        ? null
+                        : () => context.push(
+                              AppRoutes.hppCalculation(productId: product.id),
+                            ),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                ],
                 PrimaryButton(
                   key: const Key('product_edit_button'),
                   label: 'Ubah Menu',

@@ -6,6 +6,7 @@ import 'package:allamanda_hpp/features/auth/presentation/auth_providers.dart';
 import 'package:allamanda_hpp/features/auth/presentation/create_workspace_screen.dart';
 import 'package:allamanda_hpp/features/auth/presentation/login_screen.dart';
 import 'package:allamanda_hpp/features/auth/presentation/workspace_gate_screen.dart';
+import 'package:allamanda_hpp/features/calculation/presentation/hpp_calculation_screen.dart';
 import 'package:allamanda_hpp/features/costs/presentation/abc_hub_screen.dart';
 import 'package:allamanda_hpp/features/costs/presentation/resource_allocation_screen.dart';
 import 'package:allamanda_hpp/features/costs/presentation/resource_cost_form_screen.dart';
@@ -50,6 +51,11 @@ abstract final class AppRoutes {
   static const String productActivityUsage = '/abc/pemakaian';
   static const String productionVolumes = '/abc/volume';
   static const String laporan = '/laporan';
+
+  /// Root-level (outside the tab shell) Hitung HPP screen (US-502).
+  static String hppCalculation({String? productId}) => productId == null
+      ? '/hitung'
+      : '/hitung?productId=${Uri.encodeQueryComponent(productId)}';
 }
 
 final _routerRefreshProvider = Provider<_RouterRefreshListenable>((ref) {
@@ -125,6 +131,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.workspaceSetup,
         builder: (context, state) => const CreateWorkspaceScreen(),
+      ),
+      GoRoute(
+        path: '/hitung',
+        builder: (context, state) => HppCalculationScreen(
+          initialProductId: state.uri.queryParameters['productId'],
+        ),
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {

@@ -333,6 +333,8 @@ void main() {
           200,
           scrollable: detailScroll,
         );
+        await tester.ensureVisible(find.byKey(const Key('product_delete_button')));
+        await tester.pumpAndSettle();
         await tester.tap(find.byKey(const Key('product_delete_button')));
         await tester.pumpAndSettle();
         expect(find.text('Hapus permanen menu?'), findsOneWidget);
