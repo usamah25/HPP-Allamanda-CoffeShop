@@ -1,4 +1,5 @@
 import 'package:allamanda_hpp/core/errors/app_failure.dart';
+import 'package:allamanda_hpp/core/formatters/currency_formatter.dart';
 import 'package:allamanda_hpp/core/router/app_router.dart';
 import 'package:allamanda_hpp/core/theme/app_colors.dart';
 import 'package:allamanda_hpp/core/widgets/app_buttons.dart';
@@ -8,6 +9,7 @@ import 'package:allamanda_hpp/core/widgets/status_badge.dart';
 import 'package:allamanda_hpp/features/products/domain/product_models.dart';
 import 'package:allamanda_hpp/features/products/presentation/product_photo_box.dart';
 import 'package:allamanda_hpp/features/products/presentation/product_providers.dart';
+import 'package:allamanda_hpp/features/recipes/presentation/recipe_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -131,6 +133,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
   Widget build(BuildContext context) {
     final detailAsync = ref.watch(productDetailProvider(widget.productId));
     final historyAsync = ref.watch(productHasHistoryProvider(widget.productId));
+    final recipeAsync = ref.watch(recipeBreakdownProvider(widget.productId));
 
     return Scaffold(
       appBar: AppBar(
@@ -162,6 +165,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
             onRefresh: () async {
               ref.invalidate(productDetailProvider(widget.productId));
               ref.invalidate(productHasHistoryProvider(widget.productId));
+              ref.invalidate(recipeBreakdownProvider(widget.productId));
             },
             child: ListView(
               padding: const EdgeInsets.all(AppSpacing.lg),
@@ -237,21 +241,50 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                 Card(
                   child: Padding(
                     padding: const EdgeInsets.all(14),
-                    child: Row(
+                    child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Icon(
-                          Icons.menu_book_outlined,
-                          size: 20,
-                          color: AppColors.muted,
+                        Row(
+                          children: [
+                            const Icon(
+                              Icons.menu_book_outlined,
+                              size: 20,
+                              color: AppColors.accent,
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              'Resep & Pratinjau Bahan',
+                              style: theme.textTheme.titleMedium,
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            'Pengaturan takaran resep bahan baku (US-401) akan tersedia '
-                            'pada tahap berikutnya (FASE 4).',
+                        const SizedBox(height: 8),
+                        recipeAsync.when(
+                          loading: () => Text(
+                            'Memuat pratinjau resep dari server...',
                             style: theme.textTheme.bodySmall,
                           ),
+                          error: (_, _) => Text(
+                            'Pratinjau resep belum dapat dimuat.',
+                            style: theme.textTheme.bodySmall,
+                          ),
+                          data: (breakdown) => Text(
+                            breakdown.isEmpty
+                                ? 'Resep masih kosong (minimal 1 bahan baku agar HPP bisa dihitung).'
+                                : '${breakdown.items.length} bahan  ·  Pratinjau bahan: '
+                                    '${CurrencyFormatter.formatRupiah(breakdown.materialPerUnit, decimalDigits: breakdown.materialPerUnit.isInteger ? 0 : 2)} / ${breakdown.yieldLabel}',
+                            style: theme.textTheme.bodySmall,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        SecondaryButton(
+                          key: const Key('product_manage_recipe_button'),
+                          label: 'Kelola Resep',
+                          onPressed: _isMutating
+                              ? null
+                              : () => context.push(
+                                    AppRoutes.productRecipe(product.id),
+                                  ),
                         ),
                       ],
                     ),

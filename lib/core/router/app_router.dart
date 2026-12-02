@@ -10,6 +10,7 @@ import 'package:allamanda_hpp/features/products/presentation/product_detail_scre
 import 'package:allamanda_hpp/features/products/presentation/product_form_screen.dart';
 import 'package:allamanda_hpp/features/products/presentation/products_screen.dart';
 import 'package:allamanda_hpp/features/readiness/presentation/data_readiness_screen.dart';
+import 'package:allamanda_hpp/features/recipes/presentation/recipe_editor_screen.dart';
 import 'package:allamanda_hpp/features/shell/presentation/app_shell.dart';
 import 'package:allamanda_hpp/features/shell/presentation/tab_placeholder_screen.dart';
 import 'package:flutter/material.dart';
@@ -30,6 +31,7 @@ abstract final class AppRoutes {
   static const String productCreate = '/resep/menu/baru';
   static String productDetail(String id) => '/resep/menu/$id';
   static String productEdit(String id) => '/resep/menu/$id/edit';
+  static String productRecipe(String id) => '/resep/menu/$id/resep';
   static const String abc = '/abc';
   static const String laporan = '/laporan';
 }
@@ -173,6 +175,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                       GoRoute(
                         path: 'edit',
                         builder: (context, state) => ProductFormScreen(
+                          productId: state.pathParameters['id']!,
+                        ),
+                      ),
+                      GoRoute(
+                        path: 'resep',
+                        builder: (context, state) => RecipeEditorScreen(
                           productId: state.pathParameters['id']!,
                         ),
                       ),
