@@ -2,6 +2,9 @@ import 'dart:async';
 
 import 'package:allamanda_hpp/app.dart';
 import 'package:allamanda_hpp/core/errors/app_failure.dart';
+import 'package:allamanda_hpp/features/abc_inputs/data/abc_input_repository.dart';
+import 'package:allamanda_hpp/features/abc_inputs/domain/abc_input_models.dart';
+import 'package:allamanda_hpp/features/abc_inputs/presentation/abc_input_providers.dart';
 import 'package:allamanda_hpp/features/activities/data/activity_repository.dart';
 import 'package:allamanda_hpp/features/activities/domain/activity_models.dart';
 import 'package:allamanda_hpp/features/activities/presentation/activity_providers.dart';
@@ -311,6 +314,51 @@ class _EmptyCostRepo implements CostRepository {
       throw UnimplementedError();
 }
 
+class _EmptyAbcInputRepo implements AbcInputRepository {
+  @override
+  Future<List<ActivityCapacityEntry>> listCapacities({
+    required String workspaceId,
+    required DateTime period,
+  }) async =>
+      const [];
+
+  @override
+  Future<ActivityCapacityEntry> upsertCapacity({
+    required String workspaceId,
+    required DateTime period,
+    required ActivityCapacityInput input,
+  }) =>
+      throw UnimplementedError();
+
+  @override
+  Future<List<ProductActivityUsageEntry>> listUsagesForProduct({
+    required String productId,
+  }) async =>
+      const [];
+
+  @override
+  Future<ProductActivityUsageEntry> upsertUsage({
+    required String workspaceId,
+    required ProductActivityUsageInput input,
+  }) =>
+      throw UnimplementedError();
+
+  @override
+  Future<List<ProductionVolumeEntry>> listVolumes({
+    required String workspaceId,
+    required DateTime period,
+  }) async =>
+      const [];
+
+  @override
+  Future<ProductionVolumeEntry> upsertVolume({
+    required String workspaceId,
+    required DateTime period,
+    required ProductionVolumeInput input,
+  }) =>
+      throw UnimplementedError();
+}
+
 void main() {
   group('Auth & Workspace Flow (US-201, US-202, 5-tab Shell)', () {
     testWidgets('unauthenticated user is redirected to LoginScreen and validates inputs', (
@@ -407,6 +455,7 @@ void main() {
               productRepositoryProvider.overrideWithValue(_EmptyProductRepo()),
               activityRepositoryProvider.overrideWithValue(_EmptyActivityRepo()),
               costRepositoryProvider.overrideWithValue(_EmptyCostRepo()),
+              abcInputRepositoryProvider.overrideWithValue(_EmptyAbcInputRepo()),
             ],
             child: const AllamandaApp(useGoogleFonts: false),
           ),

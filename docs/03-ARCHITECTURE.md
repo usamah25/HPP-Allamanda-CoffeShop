@@ -10,7 +10,8 @@ Flutter app (Android dulu)
   data (repository → supabase_flutter, panggil RPC)
         │  HTTPS + JWT pengguna (anon key)
 Supabase: Auth · Postgres + RLS · Storage (foto menu)
-  └─ Mesin hitung: hpp_calculate · activity_rates · price_suggest · save_calculation (NUMERIC eksak, diuji golden test)
+  └─ Mesin hitung: hpp_calculate · activity_rates · price_suggest · save_calculation · period_reconciliation (NUMERIC eksak, diuji golden test)
+  └─ Pendukung entri data: data_readiness · save_allocations · recipe_material_breakdown · seed_demo_data (migrasi 0004–0005)
 ```
 Aplikasi **online-only** di v1 (tanpa mode offline). Offline-first adalah peningkatan masa depan.
 

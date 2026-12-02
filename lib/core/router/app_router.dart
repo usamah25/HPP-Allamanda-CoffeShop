@@ -1,3 +1,6 @@
+import 'package:allamanda_hpp/features/abc_inputs/presentation/activity_capacity_screen.dart';
+import 'package:allamanda_hpp/features/abc_inputs/presentation/product_activity_usage_screen.dart';
+import 'package:allamanda_hpp/features/abc_inputs/presentation/production_volumes_screen.dart';
 import 'package:allamanda_hpp/features/activities/presentation/activities_screen.dart';
 import 'package:allamanda_hpp/features/auth/presentation/auth_providers.dart';
 import 'package:allamanda_hpp/features/auth/presentation/create_workspace_screen.dart';
@@ -235,6 +238,20 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                         ),
                       ),
                     ],
+                  ),
+                  GoRoute(
+                    path: 'kapasitas',
+                    builder: (context, state) => const ActivityCapacityScreen(),
+                  ),
+                  GoRoute(
+                    path: 'pemakaian',
+                    builder: (context, state) =>
+                        const ProductActivityUsageScreen(),
+                  ),
+                  GoRoute(
+                    path: 'volume',
+                    builder: (context, state) =>
+                        const ProductionVolumesScreen(),
                   ),
                 ],
               ),

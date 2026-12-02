@@ -3,8 +3,10 @@ import 'package:allamanda_hpp/core/router/app_router.dart';
 import 'package:allamanda_hpp/core/theme/app_colors.dart';
 import 'package:allamanda_hpp/core/widgets/accent_title.dart';
 import 'package:allamanda_hpp/core/widgets/status_badge.dart';
+import 'package:allamanda_hpp/features/abc_inputs/presentation/abc_input_providers.dart';
 import 'package:allamanda_hpp/features/activities/presentation/activity_providers.dart';
 import 'package:allamanda_hpp/features/costs/presentation/cost_providers.dart';
+import 'package:allamanda_hpp/features/products/presentation/product_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -13,7 +15,7 @@ import 'package:go_router/go_router.dart';
 class AbcHubScreen extends ConsumerWidget {
   const AbcHubScreen({
     super.key,
-    this.enableStage2Inputs = false,
+    this.enableStage2Inputs = true,
   });
 
   final bool enableStage2Inputs;
@@ -24,6 +26,21 @@ class AbcHubScreen extends ConsumerWidget {
         ref.watch(activitiesProvider).asData?.value.length ?? 0;
     final costs = ref.watch(resourceCostsProvider).asData?.value ?? const [];
     final allocatedCount = costs.where((c) => c.isAllocated100).length;
+    final capacitiesCount = enableStage2Inputs
+        ? (ref.watch(activityCapacitiesProvider).asData?.value.length ?? 0)
+        : 0;
+    final activeProductsCount = enableStage2Inputs
+        ? (ref
+                .watch(productsProvider)
+                .asData
+                ?.value
+                .where((p) => p.isActive)
+                .length ??
+            0)
+        : 0;
+    final volumesCount = enableStage2Inputs
+        ? (ref.watch(productionVolumesProvider).asData?.value.length ?? 0)
+        : 0;
     final theme = Theme.of(context);
 
     return ListView(
@@ -70,8 +87,15 @@ class AbcHubScreen extends ConsumerWidget {
           stepNumber: '3',
           title: 'Kapasitas Driver Bulanan',
           subtitle: enableStage2Inputs
-              ? 'Isi kapasitas normal tiap aktivitas (wajib di mode Kapasitas Normal)'
+              ? (activitiesCount == 0
+                  ? 'Isi kapasitas normal tiap aktivitas (wajib di mode Kapasitas Normal)'
+                  : '$capacitiesCount dari $activitiesCount aktivitas memiliki kapasitas bulan ini')
               : 'Segera diaktifkan pada langkah berikutnya (US-404)',
+          badge: enableStage2Inputs
+              ? _stepStatusBadge(
+                  done: activitiesCount > 0 && capacitiesCount >= activitiesCount,
+                )
+              : null,
           onTap: enableStage2Inputs
               ? () => context.push(AppRoutes.activityCapacity)
               : null,
@@ -94,8 +118,16 @@ class AbcHubScreen extends ConsumerWidget {
           stepNumber: '5',
           title: 'Volume Produksi Bulanan',
           subtitle: enableStage2Inputs
-              ? 'Isi jumlah unit terjual/diproduksi per menu bulan ini'
+              ? (activeProductsCount == 0
+                  ? 'Isi jumlah unit terjual/diproduksi per menu bulan ini'
+                  : '$volumesCount dari $activeProductsCount menu aktif memiliki volume bulan ini')
               : 'Segera diaktifkan pada langkah berikutnya (US-405)',
+          badge: enableStage2Inputs
+              ? _stepStatusBadge(
+                  done: activeProductsCount > 0 &&
+                      volumesCount >= activeProductsCount,
+                )
+              : null,
           onTap: enableStage2Inputs
               ? () => context.push(AppRoutes.productionVolumes)
               : null,
