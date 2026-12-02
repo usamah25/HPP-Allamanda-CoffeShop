@@ -24,6 +24,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 tools/test_reference.py
+      - run: python3 tools/test_verify_fx02.py
       - run: python3 tools/gen_golden.py && git diff --exit-code
       - run: python3 tools/gen_demo_seed.py && git diff --exit-code
       - uses: supabase/setup-cli@v1
@@ -32,3 +33,5 @@ jobs:
       - run: PGOPTIONS="-c role=service_role" psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/tests/golden_abc.sql
       - run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/tests/rls_test.sql
       - run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/tests/data_entry_test.sql
+      - run: python3 tools/verify_fx02.py --self-test-fx01 --sql-out /tmp/fx02_tool_selftest.sql
+      - run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f /tmp/fx02_tool_selftest.sql

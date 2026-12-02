@@ -5,7 +5,7 @@ Tiga hal berbeda, dengan target dan cara ukur berbeda:
 | Tingkat | Pertanyaan | Target | Cara membuktikan |
 |---|---|---|---|
 | **A. Ketepatan hitung** | Apakah program menghitung rumus tanpa salah? | **100%** (deterministik; bukan persentase statistik). Toleransi 0,000001 rupiah | Oracle eksak + test emas SQL + 5.000 kasus acak |
-| **B. Konsistensi aliran biaya** | Apakah setiap rupiah biaya tercatat sekali? | Selisih **0**: sumber daya = dialokasikan; terserap + menganggur = pool | `period_reconciliation`, invarian di oracle |
+| **B. Konsistensi aliran biaya** | Apakah setiap rupiah biaya tercatat sekali? | Selisih **0**: `resource_total = allocated_total + unallocated_total`; `allocated_total = absorbed_total + unused_total` | `period_reconciliation`, invarian di oracle & `tools/verify_fx02.py` |
 | **C. Kedekatan dengan kenyataan** | Apakah HPP mendekati biaya sebenarnya? | ≥ **95%** menu dalam ±5% dari hasil Excel/audit klien (target 99% dalam ±1%) | Validasi FX-02 dan UAT (§4) |
 Rumus bisa dibuat tepat (A, B). Tingkat C bergantung pada **data**: volume, kapasitas, pemakaian driver per menu, susut, dan harga bahan. Tidak ada rumus yang bisa menjamin 99% bila datanya perkiraan kasar; aplikasi mengukur dan menampakkan kualitas data (§3) agar pemilik tahu seberapa jauh bisa dipercaya.
 
@@ -52,14 +52,14 @@ Ukur menit persiapan/pembuatan dan shot per menu pada ±10 gelas, ambil rata-rat
 ## 5. Status verifikasi saat ini (jujur)
 | Bukti | Status |
 |---|---|
-| Oracle eksak: angka hitung tangan (8 tes) dan 5.000 kasus acak | **Sudah dijalankan, lulus** |
-| Dokumen ↔ oracle ↔ data emas konsisten | Dibuat dari sumber yang sama (`gen_golden.py`) |
-| SQL dijalankan di Postgres/Supabase | **Belum** — lingkungan saya tidak punya Postgres. Dibaca dan ditinjau manual, **wajib dijalankan sekali** (perintah §2) sebelum membangun UI |
-| Dart/Flutter | Belum ada kode |
+| Oracle eksak: angka hitung tangan (8 tes) dan 5.000 kasus acak | **Sudah dijalankan, lulus** (`tools/test_reference.py`) |
+| Dokumen ↔ oracle ↔ data emas konsisten | Dibuat dari sumber yang sama (`gen_golden.py`, `git diff --exit-code` hijau di CI) |
+| SQL dijalankan di Supabase Postgres nyata (CI `engine`) | **Sudah dijalankan, lulus** (`golden_abc.sql`, `rls_test.sql`, `data_entry_test.sql` hijau di CI Supabase CLI v2 + Postgres 15.8) |
+| Dart/Flutter (FASE 1–5) | **Lulus** (`flutter analyze` 0 isu; 127 test lulus termasuk verifikasi presisi decoder JSONB `postgrest` → `double`, hasil RPC hanya untuk tampilan per `D-20`) |
 | Template Excel (`docs/templates`) lawan oracle, mode capacity dan absorb_all | **Sudah dijalankan, lulus** (selisih maks 4e‑11); 4 kasus data tidak lengkap ditandai dengan benar |
-| Importer template → oracle (`tools/import_template.py`) | Sudah diuji (round‑trip eksak) |
-| Validasi dengan data/persetujuan klien (FX‑02) | Belum — menunggu pengisian template oleh klien |
-**Gerbang Go/No‑Go**: UI Sprint 5 tidak boleh dimulai sebelum `ALL GOLDEN TESTS PASSED` di Supabase lokal. Penerimaan akhir (pemakaian sungguhan) memerlukan FX‑02 yang disetujui pemilik (§4). Bila SQL gagal, perbaiki SQL (oracle dan angka emas jangan diubah tanpa alasan tertulis).
+| Importer template → oracle (`tools/import_template.py`) & alat verifikasi 3 tingkat (`tools/verify_fx02.py`) | **Sudah diuji & lulus self-test alat (FX-01)** termasuk eksekusi SQL Tingkat 1 terhadap Supabase Postgres di CI — *bukan* data nyata FX-02 |
+| Validasi lapangan dengan data nyata Allamanda Kopi Bintaro (FX‑02) | **Belum — menunggu pengumpulan data nyata lapangan** (protokol siap di `docs/11-FX02-VALIDATION-PROTOCOL.md`; tidak ada data bisnis fiktif dibuat) |
+**Gerbang Go/No‑Go**: Regresi `US-501` (`ALL GOLDEN TESTS PASSED` di CI Supabase) dipertahankan hijau di setiap branch. Penerimaan akhir (pemakaian sungguhan) memerlukan FX‑02 nyata yang diverifikasi terpisah menurut 3 tingkat toleransi (`D-21`). Bila SQL gagal, perbaiki SQL (oracle dan angka emas jangan diubah tanpa alasan tertulis).
 
 ## 6. Batas dan asumsi yang diketahui
 - Biaya tenaga kerja dikategorikan per **aktivitas** (`labor`/`overhead`), bukan per rupiah. Aktivitas bercampur dikelompokkan pada jenis dominan.
