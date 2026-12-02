@@ -11,10 +11,13 @@ import 'package:allamanda_hpp/features/products/domain/product_models.dart';
 import 'package:allamanda_hpp/features/products/presentation/product_detail_screen.dart';
 import 'package:allamanda_hpp/features/products/presentation/product_form_screen.dart';
 import 'package:allamanda_hpp/features/products/presentation/product_providers.dart';
+import 'package:allamanda_hpp/features/readiness/presentation/readiness_providers.dart';
 import 'package:decimal/decimal.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../../helpers/stub_readiness_repository.dart';
 
 class _StubAuthRepo implements AuthRepository {
   final _user = const AuthUser(id: 'u-1', email: 'owner@allamanda.id');
@@ -51,6 +54,13 @@ class _StubWorkspaceRepo implements WorkspaceRepository {
 
   @override
   Future<Workspace> createWorkspace({required String name}) =>
+      throw UnimplementedError();
+
+  @override
+  Future<Workspace> updateCapacityMode({
+    required String workspaceId,
+    required CapacityMode capacityMode,
+  }) =>
       throw UnimplementedError();
 }
 
@@ -209,6 +219,7 @@ void main() {
       overrides: [
         authRepositoryProvider.overrideWithValue(_StubAuthRepo()),
         workspaceRepositoryProvider.overrideWithValue(_StubWorkspaceRepo()),
+        readinessRepositoryProvider.overrideWithValue(StubReadinessRepository()),
         productRepositoryProvider.overrideWithValue(repo),
         if (picker != null)
           productPhotoPickerProvider.overrideWithValue(picker),

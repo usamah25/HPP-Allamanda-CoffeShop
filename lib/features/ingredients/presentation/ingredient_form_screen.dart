@@ -6,6 +6,7 @@ import 'package:allamanda_hpp/core/units/unit_converter.dart';
 import 'package:allamanda_hpp/core/widgets/accent_title.dart';
 import 'package:allamanda_hpp/core/widgets/app_buttons.dart';
 import 'package:allamanda_hpp/core/widgets/bracket_card.dart';
+import 'package:allamanda_hpp/core/widgets/source_note_field.dart';
 import 'package:allamanda_hpp/core/widgets/state_views.dart';
 import 'package:allamanda_hpp/features/ingredients/domain/ingredient_models.dart';
 import 'package:allamanda_hpp/features/ingredients/presentation/ingredient_providers.dart';
@@ -477,57 +478,17 @@ class _IngredientFormScreenState extends ConsumerState<IngredientFormScreen> {
               ],
             ),
             const SizedBox(height: AppSpacing.lg),
-            Text('Status keakuratan data', style: theme.textTheme.titleMedium),
-            const SizedBox(height: AppSpacing.sm),
-            Row(
-              children: [
-                Expanded(
-                  child: _StatusChoiceTile(
-                    key: const Key('ingredient_status_estimate'),
-                    label: 'Estimasi',
-                    subtitle: 'Perkiraan awal',
-                    selected: _isEstimate,
-                    onTap: _isSubmitting
-                        ? null
-                        : () => setState(() => _isEstimate = true),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: _StatusChoiceTile(
-                    key: const Key('ingredient_status_actual'),
-                    label: 'Aktual',
-                    subtitle: 'Ada nota / bukti',
-                    selected: !_isEstimate,
-                    onTap: _isSubmitting
-                        ? null
-                        : () => setState(() => _isEstimate = false),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.md),
-            Text(
-              _isEstimate
-                  ? 'Catatan sumber / bukti (opsional)'
-                  : 'Catatan sumber / bukti (wajib untuk Aktual)',
-              style: theme.textTheme.titleMedium,
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            TextFormField(
-              key: const Key('ingredient_source_note_field'),
-              controller: _sourceNoteController,
-              enabled: !_isSubmitting,
-              maxLines: 2,
-              decoration: const InputDecoration(
-                hintText: 'Mis. Nota Toko Kopi Jaya, 29 Nov 2026',
-              ),
-              validator: (value) {
-                if (!_isEstimate && (value?.trim() ?? '').isEmpty) {
-                  return 'Data Aktual wajib menyertakan catatan bukti/sumber';
+            SourceNoteSection(
+              isEstimate: _isEstimate,
+              onEstimateChanged: (value) {
+                if (!_isSubmitting) {
+                  setState(() => _isEstimate = value);
                 }
-                return null;
               },
+              controller: _sourceNoteController,
+              estimateKey: const Key('ingredient_status_estimate'),
+              actualKey: const Key('ingredient_status_actual'),
+              fieldKey: const Key('ingredient_source_note_field'),
             ),
             if (_failure != null) ...[
               const SizedBox(height: AppSpacing.md),
@@ -544,62 +505,6 @@ class _IngredientFormScreenState extends ConsumerState<IngredientFormScreen> {
               onPressed: _submit,
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _StatusChoiceTile extends StatelessWidget {
-  const _StatusChoiceTile({
-    super.key,
-    required this.label,
-    required this.subtitle,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final String subtitle;
-  final bool selected;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return InkWell(
-      borderRadius: BorderRadius.circular(AppRadius.input),
-      onTap: onTap,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 54),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: BoxDecoration(
-            color: selected ? AppColors.ink : AppColors.surface,
-            borderRadius: BorderRadius.circular(AppRadius.input),
-            border: Border.all(
-              color: selected ? AppColors.ink : AppColors.line,
-            ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                label,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  color: selected ? AppColors.background : AppColors.ink,
-                ),
-              ),
-              Text(
-                subtitle,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: selected
-                      ? AppColors.background.withValues(alpha: 0.75)
-                      : AppColors.muted,
-                ),
-              ),
-            ],
-          ),
         ),
       ),
     );

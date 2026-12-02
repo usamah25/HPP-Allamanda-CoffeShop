@@ -295,11 +295,14 @@ class SupabaseIngredientRepository implements IngredientRepository {
     final trimmedNote = input.sourceNote?.trim();
     final normalizedNote =
         (trimmedNote == null || trimmedNote.isEmpty) ? null : trimmedNote;
-    if (!input.isEstimate && normalizedNote == null) {
-      throw const ValidationFailure(
-        message: 'Data berstatus Aktual wajib menyertakan catatan bukti/sumber.',
-        actionHint:
-            'Isi catatan bukti (mis. nota & tanggal) atau tandai sebagai Estimasi.',
+    if (normalizedNote == null) {
+      throw ValidationFailure(
+        message: input.isEstimate
+            ? 'Catatan sumber wajib diisi meski berstatus Estimasi.'
+            : 'Data berstatus Aktual wajib menyertakan catatan bukti/sumber.',
+        actionHint: input.isEstimate
+            ? 'Isi sumber perkiraan (mis. Perkiraan awal atau Wawancara karyawan).'
+            : 'Isi catatan bukti (mis. nota & tanggal) atau tandai sebagai Estimasi.',
       );
     }
 

@@ -8,9 +8,12 @@ import 'package:allamanda_hpp/features/auth/presentation/auth_providers.dart';
 import 'package:allamanda_hpp/features/ingredients/data/ingredient_repository.dart';
 import 'package:allamanda_hpp/features/ingredients/domain/ingredient_models.dart';
 import 'package:allamanda_hpp/features/ingredients/presentation/ingredient_providers.dart';
+import 'package:allamanda_hpp/features/readiness/presentation/readiness_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../../helpers/stub_readiness_repository.dart';
 
 class _StubAuthRepo implements AuthRepository {
   final _user = const AuthUser(id: 'u-1', email: 'owner@allamanda.id');
@@ -47,6 +50,13 @@ class _StubWorkspaceRepo implements WorkspaceRepository {
 
   @override
   Future<Workspace> createWorkspace({required String name}) async => _ws;
+
+  @override
+  Future<Workspace> updateCapacityMode({
+    required String workspaceId,
+    required CapacityMode capacityMode,
+  }) async =>
+      _ws;
 }
 
 class _FakeIngredientRepository implements IngredientRepository {
@@ -243,6 +253,7 @@ void main() {
       overrides: [
         authRepositoryProvider.overrideWithValue(_StubAuthRepo()),
         workspaceRepositoryProvider.overrideWithValue(_StubWorkspaceRepo()),
+        readinessRepositoryProvider.overrideWithValue(StubReadinessRepository()),
         ingredientRepositoryProvider.overrideWithValue(repo),
       ],
       child: const AllamandaApp(useGoogleFonts: false),

@@ -9,6 +9,7 @@ import 'package:allamanda_hpp/features/ingredients/presentation/ingredients_scre
 import 'package:allamanda_hpp/features/products/presentation/product_detail_screen.dart';
 import 'package:allamanda_hpp/features/products/presentation/product_form_screen.dart';
 import 'package:allamanda_hpp/features/products/presentation/products_screen.dart';
+import 'package:allamanda_hpp/features/readiness/presentation/data_readiness_screen.dart';
 import 'package:allamanda_hpp/features/shell/presentation/app_shell.dart';
 import 'package:allamanda_hpp/features/shell/presentation/tab_placeholder_screen.dart';
 import 'package:flutter/material.dart';
@@ -116,15 +117,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: AppRoutes.beranda,
-                builder: (context, state) => const TabPlaceholderScreen(
-                  titlePrefix: 'Ringkasan ',
-                  titleAccent: 'Beranda',
-                  icon: Icons.home_outlined,
-                  emptyTitle: 'Fondasi workspace siap digunakan',
-                  description:
-                      'Dashboard ringkasan HPP (US-203) dijadwalkan pada tahap '
-                      'berikutnya setelah modul bahan, menu, dan ABC tersedia.',
-                ),
+                builder: (context, state) => const DataReadinessScreen(),
               ),
             ],
           ),

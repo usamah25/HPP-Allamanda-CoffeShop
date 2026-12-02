@@ -82,6 +82,22 @@ class MyWorkspacesController extends AsyncNotifier<List<Workspace>> {
     state = AsyncData([created, ...previous.where((w) => w.id != created.id)]);
     return created;
   }
+
+  Future<Workspace> updateCapacityMode({
+    required String workspaceId,
+    required CapacityMode capacityMode,
+  }) async {
+    final repository = ref.read(workspaceRepositoryProvider);
+    final updated = await repository.updateCapacityMode(
+      workspaceId: workspaceId,
+      capacityMode: capacityMode,
+    );
+    final previous = state.asData?.value ?? const <Workspace>[];
+    state = AsyncData([
+      for (final ws in previous) ws.id == updated.id ? updated : ws,
+    ]);
+    return updated;
+  }
 }
 
 /// Currently active workspace (first workspace in the user's memberships).

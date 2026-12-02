@@ -112,5 +112,17 @@ void main() {
       expect(adminWs.role, WorkspaceRole.admin);
       expect(adminWs.capacityMode, CapacityMode.absorbAll);
     });
+
+    test('updateCapacityMode rejects unauthenticated caller before calling DB', () async {
+      when(() => mockAuth.currentUser).thenReturn(null);
+      await expectLater(
+        repository.updateCapacityMode(
+          workspaceId: 'ws-1',
+          capacityMode: CapacityMode.absorbAll,
+        ),
+        throwsA(isA<AuthFailure>()),
+      );
+      verifyNever(() => mockClient.from(any()));
+    });
   });
 }

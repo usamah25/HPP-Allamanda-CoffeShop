@@ -8,6 +8,11 @@ abstract interface class WorkspaceRepository {
   Future<List<Workspace>> listMyWorkspaces();
 
   Future<Workspace> createWorkspace({required String name});
+
+  Future<Workspace> updateCapacityMode({
+    required String workspaceId,
+    required CapacityMode capacityMode,
+  });
 }
 
 class SupabaseWorkspaceRepository implements WorkspaceRepository {
@@ -59,6 +64,40 @@ class SupabaseWorkspaceRepository implements WorkspaceRepository {
         'create_workspace',
         params: {'p_name': trimmedName},
       );
+
+      final row = await _client
+          .from('workspace_members')
+          .select(
+            'role, workspaces!inner(id, name, rounding_step, capacity_mode, created_at)',
+          )
+          .eq('workspace_id', workspaceId)
+          .eq('user_id', userId)
+          .single();
+
+      return mapMemberRow(row);
+    } catch (error) {
+      throw AppErrorMapper.map(error);
+    }
+  }
+
+  @override
+  Future<Workspace> updateCapacityMode({
+    required String workspaceId,
+    required CapacityMode capacityMode,
+  }) async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) {
+      throw const AuthFailure(
+        message: 'Sesi login Anda tidak aktif.',
+        actionHint: 'Silakan masuk kembali untuk mengubah pengaturan workspace.',
+      );
+    }
+
+    try {
+      await _client
+          .from('workspaces')
+          .update({'capacity_mode': capacityMode.dbValue})
+          .eq('id', workspaceId);
 
       final row = await _client
           .from('workspace_members')

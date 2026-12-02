@@ -12,10 +12,13 @@ import 'package:allamanda_hpp/features/ingredients/presentation/ingredient_provi
 import 'package:allamanda_hpp/features/products/data/product_repository.dart';
 import 'package:allamanda_hpp/features/products/domain/product_models.dart';
 import 'package:allamanda_hpp/features/products/presentation/product_providers.dart';
+import 'package:allamanda_hpp/features/readiness/presentation/readiness_providers.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../../helpers/stub_readiness_repository.dart';
 
 class _FakeAuthRepository implements AuthRepository {
   _FakeAuthRepository({AuthUser? initialUser, this.signInError})
@@ -96,6 +99,25 @@ class _FakeWorkspaceRepository implements WorkspaceRepository {
     );
     _workspaces.insert(0, created);
     return created;
+  }
+
+  @override
+  Future<Workspace> updateCapacityMode({
+    required String workspaceId,
+    required CapacityMode capacityMode,
+  }) async {
+    final idx = _workspaces.indexWhere((w) => w.id == workspaceId);
+    final old = _workspaces[idx];
+    final updated = Workspace(
+      id: old.id,
+      name: old.name,
+      role: old.role,
+      roundingStep: old.roundingStep,
+      capacityMode: capacityMode,
+      createdAt: old.createdAt,
+    );
+    _workspaces[idx] = updated;
+    return updated;
   }
 }
 
@@ -301,6 +323,7 @@ void main() {
             overrides: [
               authRepositoryProvider.overrideWithValue(fakeAuth),
               workspaceRepositoryProvider.overrideWithValue(fakeWs),
+              readinessRepositoryProvider.overrideWithValue(StubReadinessRepository()),
               ingredientRepositoryProvider.overrideWithValue(_EmptyIngredientRepo()),
               productRepositoryProvider.overrideWithValue(_EmptyProductRepo()),
             ],
