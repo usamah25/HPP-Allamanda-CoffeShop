@@ -9,16 +9,24 @@ drop function if exists public.forbid_calculation_delete();
 drop index if exists public.idx_calculations_ws_period_calc_at;
 drop index if exists public.idx_calculations_ws_product_period;
 
--- 2. Seed pre-existing data + calculation snapshot as it exists on a 0001..0005 DB
+-- 2. Seed pre-existing data + calculation snapshot as authenticated member on a 0001..0005 DB
 do $seed$
 declare
+  v_user uuid := 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
   v_ws uuid;
   v_ing uuid;
   v_prod uuid;
   v_calc uuid;
 begin
-  insert into public.workspaces (name, rounding_step, capacity_mode)
-    values ('Upgrade 0005->0006 Test WS', 1, 'capacity') returning id into v_ws;
+  insert into auth.users (id, aud, role, email)
+    values (v_user, 'authenticated', 'authenticated', 'upgrade-test@allamanda.test');
+
+  perform set_config('request.jwt.claim.sub', v_user::text, true);
+  perform set_config('request.jwt.claim.role', 'authenticated', true);
+  perform set_config('request.jwt.claims', json_build_object('sub', v_user::text, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+
+  v_ws := public.create_workspace('Upgrade 0005->0006 Test WS');
   insert into public.ingredients (workspace_id, name, base_unit, purchase_price, purchase_qty_base)
     values (v_ws, 'Kopi Upgrade', 'g', 300000, 1000) returning id into v_ing;
   insert into public.products (workspace_id, name, yield_qty)
@@ -26,6 +34,8 @@ begin
   insert into public.recipe_items (workspace_id, product_id, ingredient_id, qty_base)
     values (v_ws, v_prod, v_ing, 18);
   v_calc := public.save_calculation(v_prod, '2026-11-01', 'markup', 25);
+
+  reset role;
   perform set_config('app.upgrade_test_calc_id', v_calc::text, true);
 end $seed$;
 

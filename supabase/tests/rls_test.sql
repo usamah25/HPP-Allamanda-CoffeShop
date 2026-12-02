@@ -705,9 +705,8 @@ begin
     end if;
 
     -- 6e. Whole-workspace ON DELETE CASCADE still succeeds cleanly with trg_calc_no_delete
-    reset role;
-    insert into public.workspaces (name, rounding_step, capacity_mode)
-      values ('Cascade Test WS', 1, 'capacity') returning id into v_ws_tmp;
+    -- Create v_ws_tmp as authenticated owner u_a so save_calculation enforces full member auth.
+    v_ws_tmp := public.create_workspace('Cascade Test WS');
     insert into public.ingredients (workspace_id, name, base_unit, purchase_price, purchase_qty_base)
       values (v_ws_tmp, 'Kopi Tmp', 'g', 100000, 1000) returning id into v_ing_tmp;
     insert into public.products (workspace_id, name, yield_qty)
@@ -716,6 +715,7 @@ begin
       values (v_ws_tmp, v_prod_tmp, v_ing_tmp, 10);
     perform public.save_calculation(v_prod_tmp, '2026-11-01', 'markup', 25);
 
+    reset role;
     delete from public.workspaces where id = v_ws_tmp;
     select count(*) into v_cnt from public.calculations where workspace_id = v_ws_tmp;
     if v_cnt <> 0 then
