@@ -256,11 +256,75 @@ void main() {
 
     expect(find.byKey(const Key('expense_report_hero_card')), findsOneWidget);
     expect(find.text('Rp8.850.000'), findsWidgets);
-
     await tester.scrollUntilVisible(
-      find.byKey(const Key('three_tier_recon_card')),
+      find.text('PERBANDINGAN BIAYA ANTARBULAN'),
       250,
     );
-    expect(find.text('Sinkron Rp0'), findsOneWidget);
+    expect(find.text('PERBANDINGAN BIAYA ANTARBULAN'), findsOneWidget);
+    // Subtle note absent on pure user_entry period
+    expect(find.byKey(const Key('report_seed_origin_note')), findsNothing);
+  });
+
+  testWidgets('ExpenseReportTab displays understated simulation note only when period contains seed_simulation', (
+    tester,
+  ) async {
+    final ws = Workspace(
+      id: 'ws-1',
+      name: 'Allamanda Kopi Bintaro',
+      role: WorkspaceRole.owner,
+      roundingStep: 500,
+      capacityMode: CapacityMode.capacity,
+      createdAt: DateTime(2026, 10, 1),
+    );
+    final repo = FakeExpenseRepository(
+      categories: const [
+        ExpenseCategory(
+          id: 'c-gaji',
+          workspaceId: 'ws-1',
+          name: 'Gaji & Upah Barista',
+          defaultClassification: ExpenseClassification.abcLabor,
+        ),
+      ],
+      expenses: [
+        ExpenseRecord(
+          id: 'e-oct-seed',
+          workspaceId: 'ws-1',
+          categoryId: 'c-gaji',
+          categoryName: 'Gaji & Upah Barista',
+          name: 'Gaji Okt',
+          classification: ExpenseClassification.abcLabor,
+          amount: Decimal.fromInt(8400000),
+          transactionDate: DateTime(2026, 10, 28),
+          period: DateTime(2026, 10, 1),
+          paymentMethod: PaymentMethod.bankTransfer,
+          isEstimate: true,
+          sourceNote: 'Simulasi awal',
+          sourceType: RecordSourceType.seedSimulation,
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          activeWorkspaceProvider.overrideWithValue(ws),
+          selectedPeriodProvider.overrideWith(
+            () => _FixedPeriod(DateTime(2026, 10, 1)),
+          ),
+          expenseRepositoryProvider.overrideWithValue(repo),
+          calculationHistoryRepositoryProvider
+              .overrideWithValue(_StubHistoryRepo()),
+          reconciliationRepositoryProvider.overrideWithValue(_StubReconRepo()),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.light(useGoogleFonts: false),
+          home: const Scaffold(body: ExpenseReportTab()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('report_seed_origin_note')), findsOneWidget);
+    expect(find.textContaining('simulasi awal'), findsOneWidget);
   });
 }

@@ -31,55 +31,74 @@ const List<String> _monthsShort = <String>[
 String formatDateIndonesian(DateTime dt) =>
     '${dt.day} ${_monthsShort[dt.month - 1]} ${dt.year}';
 
+/// Data provenance enum `public.record_source_type` (migration 0010).
+///
+/// Clearly distinguishes initial seeded simulation rows from user-entered rows
+/// inside the single unified primary workspace.
+enum RecordSourceType {
+  seedSimulation('seed_simulation', 'Simulasi awal'),
+  userEntry('user_entry', 'Dicatat pengguna');
+
+  const RecordSourceType(this.dbValue, this.label);
+
+  final String dbValue;
+  final String label;
+
+  static RecordSourceType fromDbValue(String? value) {
+    return RecordSourceType.values.firstWhere(
+      (item) => item.dbValue == value,
+      orElse: () => RecordSourceType.userEntry,
+    );
+  }
+}
+
 /// Database enum `public.expense_classification` (migration 0007).
 ///
-/// Enforces single-entry bookkeeping without double counting into HPP/ABC:
-/// - Only `abcLabor` and `abcOverhead` synchronize into `public.resource_costs`.
-/// - `directMaterial` is recorded for cashflow & backtest variance (recipes already price raw materials).
-/// - `periodExpense` and `unexpectedExpense` stay in operational expense reports (outside HPP).
+/// Plain Indonesian labels for coffee shop owners (no technical accounting jargon),
+/// while preserving exact anti-double-counting allocation semantics on the server.
 enum ExpenseClassification {
   abcLabor(
     dbValue: 'abc_labor',
-    label: 'Tenaga Kerja Produksi (ABC)',
-    shortLabel: 'Tenaga Kerja ABC',
+    label: 'Gaji & Tenaga Kerja (Masuk HPP)',
+    shortLabel: 'Tenaga Kerja',
     explanation:
-        'Masuk ke pool biaya ABC dan dihitung dalam HPP menu (mis. gaji & lembur barista).',
+        'Dihitung otomatis dalam HPP produk (mis. gaji pokok & lembur barista).',
     isAbcEligible: true,
     isDirect: false,
   ),
   abcOverhead(
     dbValue: 'abc_overhead',
-    label: 'Overhead Produksi (ABC)',
-    shortLabel: 'Overhead ABC',
+    label: 'Operasional Produksi (Masuk HPP)',
+    shortLabel: 'Operasional',
     explanation:
-        'Masuk ke pool biaya ABC dan dialokasikan ke aktivitas (listrik, air, gas, sewa bar, penyusutan).',
+        'Dibagikan otomatis ke HPP produk (listrik, air, gas, sewa bar, perawatan, penyusutan).',
     isAbcEligible: true,
     isDirect: false,
   ),
   directMaterial(
     dbValue: 'direct_material',
-    label: 'Bahan Baku & Kemasan Resep',
+    label: 'Belanja Bahan Baku & Kemasan',
     shortLabel: 'Bahan Baku',
     explanation:
-        'Dicatat untuk laporan belanja & kas. Tidak masuk pool ABC karena sudah dihitung lewat resep menu.',
+        'Tercatat di total belanja bulanan. Tidak dihitung ulang ke biaya operasional karena sudah masuk lewat resep menu.',
     isAbcEligible: false,
     isDirect: true,
   ),
   periodExpense(
     dbValue: 'period_expense',
-    label: 'Biaya Operasional Non-HPP',
-    shortLabel: 'Non-HPP / Periode',
+    label: 'Biaya Usaha Lainnya (Non-HPP)',
+    shortLabel: 'Non-HPP',
     explanation:
-        'Biaya usaha rutin di luar produksi (internet Wi-Fi, pemasaran, admin bank, sewa area duduk).',
+        'Biaya rutin di luar pembuatan menu (Wi-Fi pelanggan, promosi, admin bank, sewa area duduk).',
     isAbcEligible: false,
     isDirect: false,
   ),
   unexpectedExpense(
     dbValue: 'unexpected_expense',
-    label: 'Pengeluaran Tak Terduga',
+    label: 'Biaya Tak Terduga',
     shortLabel: 'Tak Terduga',
     explanation:
-        'Biaya darurat/insidental (perbaikan mendadak, denda) agar tidak mendistorsi HPP menu rutin.',
+        'Pengeluaran darurat/mendadak (perbaikan alat rusak, denda) agar harga jual menu tetap stabil.',
     isAbcEligible: false,
     isDirect: false,
   );
@@ -240,6 +259,8 @@ class ExpenseRecord {
     this.allocationMode = ExpenseAllocationMode.categoryPool,
     this.resourceCostId,
     this.recurringTemplateId,
+    this.sourceType = RecordSourceType.userEntry,
+    this.copiedFromExpenseId,
     this.createdAt,
   });
 
@@ -260,13 +281,92 @@ class ExpenseRecord {
   final ExpenseAllocationMode allocationMode;
   final String? resourceCostId;
   final String? recurringTemplateId;
+  final RecordSourceType sourceType;
+  final String? copiedFromExpenseId;
   final DateTime? createdAt;
+
+  bool get isSeedSimulation => sourceType == RecordSourceType.seedSimulation;
 
   bool get isAbcSynced =>
       classification.isAbcEligible && resourceCostId != null;
 
   bool get hasReceipt =>
       receiptPath != null && receiptPath!.trim().isNotEmpty;
+}
+
+/// Checked & editable previous-month expense row submitted to `copy_expenses_to_period()`.
+@immutable
+class CopyExpenseItemInput {
+  const CopyExpenseItemInput({
+    required this.sourceExpenseId,
+    required this.categoryId,
+    required this.name,
+    required this.classification,
+    required this.amount,
+    required this.dayOfMonth,
+    required this.paymentMethod,
+    this.notes,
+  });
+
+  final String sourceExpenseId;
+  final String categoryId;
+  final String name;
+  final ExpenseClassification classification;
+  final Decimal amount;
+  final int dayOfMonth;
+  final PaymentMethod paymentMethod;
+  final String? notes;
+
+  Map<String, dynamic> toRpcJson() => <String, dynamic>{
+        'source_expense_id': sourceExpenseId,
+        'category_id': categoryId,
+        'name': name.trim(),
+        'classification': classification.dbValue,
+        'amount': amount.toString(),
+        'day_of_month': dayOfMonth,
+        'payment_method': paymentMethod.dbValue,
+        if (notes != null && notes!.trim().isNotEmpty) 'notes': notes!.trim(),
+      };
+}
+
+/// Provenance summary for a single month returned by `period_data_origin()`.
+@immutable
+class PeriodDataOrigin {
+  const PeriodDataOrigin({
+    required this.period,
+    required this.expenseSeedCount,
+    required this.expenseUserCount,
+    required this.calcSeedCount,
+    required this.calcUserCount,
+  });
+
+  factory PeriodDataOrigin.empty(DateTime period) => PeriodDataOrigin(
+        period: normalizePeriod(period),
+        expenseSeedCount: 0,
+        expenseUserCount: 0,
+        calcSeedCount: 0,
+        calcUserCount: 0,
+      );
+
+  final DateTime period;
+  final int expenseSeedCount;
+  final int expenseUserCount;
+  final int calcSeedCount;
+  final int calcUserCount;
+
+  bool get hasSeedSimulation => (expenseSeedCount + calcSeedCount) > 0;
+
+  bool get isAllSeedSimulation =>
+      hasSeedSimulation && (expenseUserCount + calcUserCount) == 0;
+
+  /// Understated disclosure text for reports/detail views (returns null for pure user periods).
+  String? get subtleNote {
+    if (!hasSeedSimulation) return null;
+    if (isAllSeedSimulation) {
+      return 'Data ${formatPeriodIndonesian(period)} merupakan simulasi awal untuk referensi presentasi dan dapat diubah atau dihapus kapan saja.';
+    }
+    return 'Sebagian data ${formatPeriodIndonesian(period)} ($expenseSeedCount transaksi) masih berasal dari simulasi awal dan dapat disesuaikan dengan nota aktual.';
+  }
 }
 
 /// Validated draft submitted to atomic `public.save_expense(jsonb)`.

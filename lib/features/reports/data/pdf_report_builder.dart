@@ -248,36 +248,25 @@ abstract final class PdfReportBuilder {
                   ['Kas keluar', _rp(expenseSummary.totalCash)],
                   ['Non-kas (penyusutan)', _rp(expenseSummary.totalNonCash)],
                   [
-                    'Bahan baku & kemasan (non-ABC)',
+                    'Belanja bahan baku & kemasan',
                     _rp(expenseSummary.directMaterialTotal),
                   ],
                   [
-                    'Tenaga kerja produksi (ABC)',
+                    'Gaji & tenaga kerja (masuk HPP)',
                     _rp(expenseSummary.abcLaborTotal),
                   ],
                   [
-                    'Overhead produksi (ABC)',
+                    'Operasional produksi (masuk HPP)',
                     _rp(expenseSummary.abcOverheadTotal),
                   ],
                   [
-                    'Biaya operasional non-HPP',
+                    'Biaya usaha lainnya (non-HPP)',
                     _rp(expenseSummary.periodExpenseTotal),
                   ],
                   [
-                    'Pengeluaran tak terduga',
+                    'Biaya tak terduga',
                     _rp(expenseSummary.unexpectedExpenseTotal),
                   ],
-                  if (fullReconciliation != null)
-                    [
-                      'Selisih sinkronisasi ABC (sync gap)',
-                      _rp(fullReconciliation.syncGap),
-                    ],
-                  if (fullReconciliation != null)
-                    [
-                      'Konsumsi teoritis resep vs invoice',
-                      '${_rp(fullReconciliation.theoreticalRecipeMaterial)} '
-                          '(selisih ${_rp(fullReconciliation.materialPurchaseVariance)})',
-                    ],
                 ], fontBundle),
               );
             }

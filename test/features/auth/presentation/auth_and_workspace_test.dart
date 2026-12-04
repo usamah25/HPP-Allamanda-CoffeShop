@@ -16,7 +16,11 @@ import 'package:allamanda_hpp/features/costs/data/cost_repository.dart';
 import 'package:allamanda_hpp/features/costs/domain/cost_models.dart';
 import 'package:allamanda_hpp/features/costs/presentation/cost_providers.dart';
 import 'package:allamanda_hpp/features/expenses/presentation/expense_providers.dart';
+import 'package:allamanda_hpp/features/history/data/calculation_history_repository.dart';
+import 'package:allamanda_hpp/features/history/domain/calculation_history_models.dart';
+import 'package:allamanda_hpp/features/history/presentation/history_providers.dart';
 import 'package:allamanda_hpp/features/ingredients/data/ingredient_repository.dart';
+import 'package:allamanda_hpp/features/pricing/domain/pricing_models.dart';
 import 'package:allamanda_hpp/features/ingredients/domain/ingredient_models.dart';
 import 'package:allamanda_hpp/features/ingredients/presentation/ingredient_providers.dart';
 import 'package:allamanda_hpp/features/products/data/product_repository.dart';
@@ -72,6 +76,30 @@ class _FakeAuthRepository implements AuthRepository {
   }
 
   Future<void> dispose() => _controller.close();
+}
+
+class _EmptyHistoryRepo implements CalculationHistoryRepository {
+  @override
+  Future<List<CalculationRecord>> listCalculations({
+    required String workspaceId,
+    DateTime? period,
+    String? productId,
+    int limit = 200,
+  }) async =>
+      const [];
+
+  @override
+  Future<CalculationRecord> getCalculation({required String id}) =>
+      throw UnimplementedError();
+
+  @override
+  Future<String> saveCalculation({
+    required String productId,
+    required DateTime period,
+    required PricingMethod method,
+    required Decimal percent,
+  }) async =>
+      'id';
 }
 
 class _FakeWorkspaceRepository implements WorkspaceRepository {
@@ -498,6 +526,7 @@ void main() {
               activityRepositoryProvider.overrideWithValue(_EmptyActivityRepo()),
               costRepositoryProvider.overrideWithValue(_EmptyCostRepo()),
               expenseRepositoryProvider.overrideWithValue(FakeExpenseRepository()),
+              calculationHistoryRepositoryProvider.overrideWithValue(_EmptyHistoryRepo()),
               abcInputRepositoryProvider.overrideWithValue(_EmptyAbcInputRepo()),
               reconciliationRepositoryProvider
                   .overrideWithValue(_EmptyReconciliationRepo()),
@@ -558,13 +587,14 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byKey(const Key('costs_segment_expenses')), findsOneWidget);
         expect(find.byKey(const Key('expense_add_button')), findsOneWidget);
-        await tester.tap(find.byKey(const Key('costs_segment_abc')));
+        await tester.tap(find.byKey(const Key('costs_segment_production')));
         await tester.pumpAndSettle();
-        expect(find.text('TAHAP 1 — SUMBER DAYA KE AKTIVITAS'), findsOneWidget);
+        expect(find.textContaining('Produksi'), findsWidgets);
 
         await tester.tap(find.byKey(const Key('nav_tab_laporan')));
         await tester.pumpAndSettle();
-        expect(find.text('Belum ada data biaya periode ini'), findsOneWidget);
+        expect(find.byKey(const Key('reports_tab_expenses')), findsOneWidget);
+        expect(find.text('Belum ada pengeluaran pada bulan ini'), findsOneWidget);
 
         // Step 3: Logout via AppBar button + confirmation dialog
         await tester.tap(find.byKey(const Key('shell_logout_button')));

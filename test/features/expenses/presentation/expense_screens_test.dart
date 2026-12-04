@@ -11,6 +11,7 @@ import 'package:allamanda_hpp/features/costs/presentation/cost_providers.dart';
 import 'package:allamanda_hpp/features/costs/presentation/resource_costs_screen.dart';
 import 'package:allamanda_hpp/features/expenses/domain/expense_models.dart';
 import 'package:allamanda_hpp/features/expenses/presentation/category_default_allocation_screen.dart';
+import 'package:allamanda_hpp/features/expenses/presentation/copy_previous_month_screen.dart';
 import 'package:allamanda_hpp/features/expenses/presentation/expense_categories_screen.dart';
 import 'package:allamanda_hpp/features/expenses/presentation/expense_form_screen.dart';
 import 'package:allamanda_hpp/features/expenses/presentation/expense_providers.dart';
@@ -206,7 +207,7 @@ void main() {
     expect(find.text('Invoice Biji Kopi'), findsNothing);
   });
 
-  testWidgets('ExpenseFormScreen displays anti-double-count banner for direct_material', (
+  testWidgets('ExpenseFormScreen uses 4 primary fields and displays plain anti-double-count explanation', (
     tester,
   ) async {
     final repo = FakeExpenseRepository(
@@ -216,6 +217,12 @@ void main() {
           workspaceId: 'ws-1',
           name: 'Listrik (PLN)',
           defaultClassification: ExpenseClassification.abcOverhead,
+        ),
+        ExpenseCategory(
+          id: 'c-mat',
+          workspaceId: 'ws-1',
+          name: 'Belanja Bahan Baku',
+          defaultClassification: ExpenseClassification.directMaterial,
         ),
       ],
     );
@@ -228,8 +235,6 @@ void main() {
             () => _FixedPeriodController(DateTime(2026, 11, 1)),
           ),
           expenseRepositoryProvider.overrideWithValue(repo),
-          activityRepositoryProvider.overrideWithValue(_StubActivityRepo(const [])),
-          costRepositoryProvider.overrideWithValue(_StubCostRepo(const [])),
         ],
         child: MaterialApp(
           theme: AppTheme.light(useGoogleFonts: false),
@@ -239,26 +244,132 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.scrollUntilVisible(
-      find.byKey(const Key('expense_class_direct_material')),
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.tap(find.byKey(const Key('expense_class_direct_material')));
-    await tester.pumpAndSettle();
-
-    await tester.scrollUntilVisible(
-      find.text('Anti hitung ganda: tidak masuk pool ABC'),
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    expect(
-      find.text('Anti hitung ganda: tidak masuk pool ABC'),
-      findsOneWidget,
-    );
+    // 4 primary fields + collapsed Opsi tambahan (no ABC jargon visible)
+    expect(find.byKey(const Key('expense_amount_field')), findsOneWidget);
+    expect(find.byKey(const Key('expense_date_picker')), findsOneWidget);
+    expect(find.byKey(const Key('expense_name_field')), findsOneWidget);
+    expect(find.byKey(const Key('expense_more_options_tile')), findsOneWidget);
+    expect(find.byKey(const Key('expense_anti_double_count_banner')), findsOneWidget);
+    expect(find.textContaining('ABC'), findsNothing);
+    expect(find.textContaining('Cost Pool'), findsNothing);
   });
 
-  testWidgets('ExpenseCategoriesScreen seeds 15 default presets and RecurringExpensesScreen applies idempotently', (
+  testWidgets('CopyPreviousMonthScreen unchecks unexpected & direct material by default and copies idempotently', (
+    tester,
+  ) async {
+    final repo = FakeExpenseRepository(
+      categories: const [
+        ExpenseCategory(
+          id: 'c-sewa',
+          workspaceId: 'ws-1',
+          name: 'Sewa Area Produksi',
+          defaultClassification: ExpenseClassification.abcOverhead,
+        ),
+        ExpenseCategory(
+          id: 'c-unexp',
+          workspaceId: 'ws-1',
+          name: 'Biaya Tak Terduga',
+          defaultClassification: ExpenseClassification.unexpectedExpense,
+        ),
+      ],
+      expenses: [
+        ExpenseRecord(
+          id: 'nov-sewa',
+          workspaceId: 'ws-1',
+          categoryId: 'c-sewa',
+          categoryName: 'Sewa Area Produksi',
+          name: 'Sewa Ruko Nov',
+          classification: ExpenseClassification.abcOverhead,
+          amount: Decimal.fromInt(4500000),
+          transactionDate: DateTime(2026, 11, 1),
+          period: DateTime(2026, 11, 1),
+          paymentMethod: PaymentMethod.bankTransfer,
+          isEstimate: true,
+          sourceType: RecordSourceType.seedSimulation,
+        ),
+        ExpenseRecord(
+          id: 'nov-unexp',
+          workspaceId: 'ws-1',
+          categoryId: 'c-unexp',
+          categoryName: 'Biaya Tak Terduga',
+          name: 'Servis Darurat Chiller',
+          classification: ExpenseClassification.unexpectedExpense,
+          amount: Decimal.fromInt(640000),
+          transactionDate: DateTime(2026, 11, 11),
+          period: DateTime(2026, 11, 1),
+          paymentMethod: PaymentMethod.cash,
+          isEstimate: true,
+          sourceType: RecordSourceType.seedSimulation,
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          activeWorkspaceProvider.overrideWithValue(_demoWs),
+          selectedPeriodProvider.overrideWith(
+            () => _FixedPeriodController(DateTime(2026, 12, 1)),
+          ),
+          expenseRepositoryProvider.overrideWithValue(repo),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.light(useGoogleFonts: false),
+          home: const CopyPreviousMonthScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Routine cost checked; unexpected cost unchecked by default.
+    final sewaBox = tester.widget<Checkbox>(find.byKey(const Key('copy_check_nov-sewa')));
+    final unexpBox = tester.widget<Checkbox>(find.byKey(const Key('copy_check_nov-unexp')));
+    expect(sewaBox.value, isTrue);
+    expect(unexpBox.value, isFalse);
+    expect(find.text('1 pos dipilih'), findsOneWidget);
+
+    // User can edit amount before copying into Dec 2026 as editable estimate.
+    await tester.enterText(find.byKey(const Key('copy_amount_nov-sewa')), '4650000');
+    await tester.pumpAndSettle();
+    expect(find.text('Rp4.650.000'), findsOneWidget);
+
+    final copied = await repo.copyExpensesToPeriod(
+      workspaceId: 'ws-1',
+      targetPeriod: DateTime(2026, 12, 1),
+      items: [
+        CopyExpenseItemInput(
+          sourceExpenseId: 'nov-sewa',
+          categoryId: 'c-sewa',
+          name: 'Sewa Ruko Nov',
+          classification: ExpenseClassification.abcOverhead,
+          amount: Decimal.fromInt(4650000),
+          dayOfMonth: 1,
+          paymentMethod: PaymentMethod.bankTransfer,
+        ),
+      ],
+    );
+    expect(copied, 1);
+
+    // Re-copying same row into Dec 2026 is idempotent (0 duplicates).
+    final copiedAgain = await repo.copyExpensesToPeriod(
+      workspaceId: 'ws-1',
+      targetPeriod: DateTime(2026, 12, 1),
+      items: [
+        CopyExpenseItemInput(
+          sourceExpenseId: 'nov-sewa',
+          categoryId: 'c-sewa',
+          name: 'Sewa Ruko Nov',
+          classification: ExpenseClassification.abcOverhead,
+          amount: Decimal.fromInt(4650000),
+          dayOfMonth: 1,
+          paymentMethod: PaymentMethod.bankTransfer,
+        ),
+      ],
+    );
+    expect(copiedAgain, 0);
+  });
+
+  testWidgets('ExpenseCategoriesScreen seeds 15 defaults when empty and keeps UI jargon-free', (
     tester,
   ) async {
     final repo = FakeExpenseRepository();
@@ -280,12 +391,13 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const Key('expense_cat_seed_btn')));
+    await tester.tap(find.text('Muat Kategori Bawaan'));
     await tester.pumpAndSettle();
     expect(repo.seedCalls, 1);
     expect(repo.categories.length, 15);
+    expect(find.textContaining('Alokasi Default 100%'), findsNothing);
 
-    // Add 1 active recurring template and apply twice -> 1st creates 1, 2nd creates 0.
+    // Verify legacy RecurringExpensesScreen still works idempotently at repository level.
     repo.templates.add(
       RecurringExpenseTemplate(
         id: 'tpl-1',

@@ -1,13 +1,13 @@
 import 'package:allamanda_hpp/core/theme/app_colors.dart';
-import 'package:allamanda_hpp/features/costs/presentation/abc_hub_screen.dart';
+import 'package:allamanda_hpp/features/abc_inputs/presentation/production_volumes_screen.dart';
 import 'package:allamanda_hpp/features/expenses/presentation/expenses_overview_tab.dart';
 import 'package:flutter/material.dart';
 
 /// Sub-sections of Tab 4 (`Biaya` / `/abc`).
-enum CostsHubSegment { expenses, abc }
+enum CostsHubSegment { expenses, production }
 
-/// Tab 4 container uniting Operational Expense Management (`Pengeluaran`) and
-/// the two-stage ABC Setup Hub (`ABC`) without adding a 6th bottom tab.
+/// Tab 4 container uniting daily Operational Expenses (`Pengeluaran`) and
+/// simple monthly Production Volume (`Produksi`) — zero accounting jargon.
 class CostsAndExpensesHubScreen extends StatefulWidget {
   const CostsAndExpensesHubScreen({
     super.key,
@@ -60,10 +60,11 @@ class _CostsAndExpensesHubScreenState extends State<CostsAndExpensesHubScreen> {
               const SizedBox(width: 8),
               Expanded(
                 child: _SegmentPill(
-                  key: const Key('costs_segment_abc'),
-                  label: 'Pengaturan ABC',
-                  selected: _segment == CostsHubSegment.abc,
-                  onTap: () => setState(() => _segment = CostsHubSegment.abc),
+                  key: const Key('costs_segment_production'),
+                  label: 'Produksi Bulanan',
+                  selected: _segment == CostsHubSegment.production,
+                  onTap: () =>
+                      setState(() => _segment = CostsHubSegment.production),
                 ),
               ),
             ],
@@ -75,7 +76,7 @@ class _CostsAndExpensesHubScreenState extends State<CostsAndExpensesHubScreen> {
               ? ExpensesOverviewTab(
                   initialCategoryFilter: widget.initialCategoryFilter,
                 )
-              : const AbcHubScreen(),
+              : const ProductionVolumesScreen(embedded: true),
         ),
       ],
     );

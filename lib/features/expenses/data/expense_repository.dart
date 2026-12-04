@@ -96,6 +96,19 @@ abstract interface class ExpenseRepository {
     required String workspaceId,
     required DateTime period,
   });
+
+  /// Copies checked & editable previous-month expenses into [targetPeriod] as initial estimates.
+  Future<int> copyExpensesToPeriod({
+    required String workspaceId,
+    required DateTime targetPeriod,
+    required List<CopyExpenseItemInput> items,
+  });
+
+  /// Returns `seed_simulation` vs `user_entry` counts for a single accounting period.
+  Future<PeriodDataOrigin> getPeriodDataOrigin({
+    required String workspaceId,
+    required DateTime period,
+  });
 }
 
 class SupabaseExpenseRepository implements ExpenseRepository {
@@ -118,7 +131,8 @@ class SupabaseExpenseRepository implements ExpenseRepository {
       'id, workspace_id, category_id, name, classification, amount, '
       'transaction_date, period, payment_method, notes, receipt_path, '
       'is_estimate, source_note, allocation_mode, resource_cost_id, '
-      'recurring_template_id, created_at, expense_categories(name)';
+      'recurring_template_id, source_type, copied_from_expense_id, '
+      'created_at, expense_categories(name)';
 
   static const _templateSelect =
       'id, workspace_id, category_id, name, classification, default_amount, '
@@ -182,7 +196,21 @@ class SupabaseExpenseRepository implements ExpenseRepository {
           })
           .select(_categorySelect)
           .single();
-      return mapCategoryRow(row);
+      final created = mapCategoryRow(row);
+      if (created.defaultClassification.isAbcEligible) {
+        try {
+          await _client.rpc<void>(
+            'ensure_default_category_allocation',
+            params: {
+              'p_workspace': created.workspaceId,
+              'p_category': created.id,
+            },
+          );
+        } catch (_) {
+          // Non-blocking if workspace has no activities yet.
+        }
+      }
+      return created;
     } catch (error) {
       throw AppErrorMapper.map(error);
     }
@@ -210,7 +238,21 @@ class SupabaseExpenseRepository implements ExpenseRepository {
           .eq('id', categoryId)
           .select(_categorySelect)
           .single();
-      return mapCategoryRow(row);
+      final created = mapCategoryRow(row);
+      if (created.defaultClassification.isAbcEligible) {
+        try {
+          await _client.rpc<void>(
+            'ensure_default_category_allocation',
+            params: {
+              'p_workspace': created.workspaceId,
+              'p_category': created.id,
+            },
+          );
+        } catch (_) {
+          // Non-blocking if workspace has no activities yet.
+        }
+      }
+      return created;
     } catch (error) {
       throw AppErrorMapper.map(error);
     }
@@ -228,7 +270,21 @@ class SupabaseExpenseRepository implements ExpenseRepository {
           .eq('id', categoryId)
           .select(_categorySelect)
           .single();
-      return mapCategoryRow(row);
+      final created = mapCategoryRow(row);
+      if (created.defaultClassification.isAbcEligible) {
+        try {
+          await _client.rpc<void>(
+            'ensure_default_category_allocation',
+            params: {
+              'p_workspace': created.workspaceId,
+              'p_category': created.id,
+            },
+          );
+        } catch (_) {
+          // Non-blocking if workspace has no activities yet.
+        }
+      }
+      return created;
     } catch (error) {
       throw AppErrorMapper.map(error);
     }
@@ -382,6 +438,26 @@ class SupabaseExpenseRepository implements ExpenseRepository {
     );
 
     try {
+      if (effectiveInput.classification.isAbcEligible) {
+        try {
+          await _client.rpc<void>(
+            'ensure_default_category_allocation',
+            params: {
+              'p_workspace': workspaceId,
+              'p_category': effectiveInput.categoryId,
+            },
+          );
+          await _client.rpc<Object?>(
+            'ensure_period_capacities',
+            params: {
+              'p_workspace': workspaceId,
+              'p_period': formatPeriodSql(effectiveInput.period),
+            },
+          );
+        } catch (_) {
+          // Best-effort helper for new custom categories / future months.
+        }
+      }
       final expenseId = await _client.rpc<String>(
         'save_expense',
         params: {'p_payload': payload},
@@ -573,6 +649,59 @@ class SupabaseExpenseRepository implements ExpenseRepository {
     }
   }
 
+  @override
+  Future<int> copyExpensesToPeriod({
+    required String workspaceId,
+    required DateTime targetPeriod,
+    required List<CopyExpenseItemInput> items,
+  }) async {
+    if (items.isEmpty) return 0;
+    try {
+      final result = await _client.rpc<Object?>(
+        'copy_expenses_to_period',
+        params: {
+          'p_workspace': workspaceId,
+          'p_target_period': formatPeriodSql(targetPeriod),
+          'p_items': items.map((e) => e.toRpcJson()).toList(growable: false),
+        },
+      );
+      return (result as num?)?.toInt() ?? 0;
+    } catch (error) {
+      throw AppErrorMapper.map(error);
+    }
+  }
+
+  @override
+  Future<PeriodDataOrigin> getPeriodDataOrigin({
+    required String workspaceId,
+    required DateTime period,
+  }) async {
+    try {
+      final raw = await _client.rpc<Object?>(
+        'period_data_origin',
+        params: {
+          'p_workspace': workspaceId,
+          'p_period': formatPeriodSql(period),
+        },
+      );
+      if (raw is! Map) return PeriodDataOrigin.empty(period);
+      return mapPeriodDataOriginJson(Map<String, dynamic>.from(raw));
+    } catch (error) {
+      throw AppErrorMapper.map(error);
+    }
+  }
+
+  @visibleForTesting
+  static PeriodDataOrigin mapPeriodDataOriginJson(Map<String, dynamic> json) {
+    return PeriodDataOrigin(
+      period: DateTime.parse(json['period'] as String),
+      expenseSeedCount: (json['expense_seed_count'] as num?)?.toInt() ?? 0,
+      expenseUserCount: (json['expense_user_count'] as num?)?.toInt() ?? 0,
+      calcSeedCount: (json['calc_seed_count'] as num?)?.toInt() ?? 0,
+      calcUserCount: (json['calc_user_count'] as num?)?.toInt() ?? 0,
+    );
+  }
+
   @visibleForTesting
   static Map<String, dynamic> buildTemplatePayload(
     RecurringExpenseInput input,
@@ -673,6 +802,8 @@ class SupabaseExpenseRepository implements ExpenseRepository {
       ),
       resourceCostId: row['resource_cost_id'] as String?,
       recurringTemplateId: row['recurring_template_id'] as String?,
+      sourceType: RecordSourceType.fromDbValue(row['source_type'] as String?),
+      copiedFromExpenseId: row['copied_from_expense_id'] as String?,
       createdAt: row['created_at'] != null
           ? DateTime.tryParse(row['created_at'] as String)
           : null,

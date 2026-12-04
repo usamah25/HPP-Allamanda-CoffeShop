@@ -7,11 +7,7 @@ import 'package:allamanda_hpp/core/period/period_provider.dart';
 import 'package:allamanda_hpp/core/theme/app_colors.dart';
 import 'package:allamanda_hpp/core/widgets/app_buttons.dart';
 import 'package:allamanda_hpp/core/widgets/editorial_primitives.dart';
-import 'package:allamanda_hpp/core/widgets/source_note_field.dart';
 import 'package:allamanda_hpp/core/widgets/state_views.dart';
-import 'package:allamanda_hpp/features/activities/presentation/activity_providers.dart';
-import 'package:allamanda_hpp/features/costs/domain/cost_models.dart';
-import 'package:allamanda_hpp/features/costs/presentation/cost_providers.dart';
 import 'package:allamanda_hpp/features/expenses/domain/expense_models.dart';
 import 'package:allamanda_hpp/features/expenses/presentation/expense_providers.dart';
 import 'package:decimal/decimal.dart';
@@ -20,7 +16,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
-/// Add/Edit Operational Expense screen backed by atomic `save_expense()` RPC.
+/// Fast, practical Add/Edit Expense screen with only 4 primary fields:
+/// 1. Kategori
+/// 2. Nominal (Rp)
+/// 3. Tanggal
+/// 4. Keterangan (opsional)
+///
+/// Extra options (metode bayar, dampak HPP, status perkiraan/aktual, lampiran struk)
+/// stay neatly tucked inside a collapsed `Opsi tambahan` section.
 class ExpenseFormScreen extends ConsumerStatefulWidget {
   const ExpenseFormScreen({super.key, this.expenseId});
 
@@ -34,10 +37,8 @@ class ExpenseFormScreen extends ConsumerStatefulWidget {
 
 class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _nameController = TextEditingController();
   final _amountController = TextEditingController();
-  final _sourceNoteController = TextEditingController();
-  final _notesController = TextEditingController();
+  final _noteController = TextEditingController();
 
   bool _initialized = false;
   bool _isSaving = false;
@@ -46,7 +47,6 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
   String? _categoryId;
   ExpenseClassification _classification = ExpenseClassification.abcOverhead;
   PaymentMethod _paymentMethod = PaymentMethod.bankTransfer;
-  ExpenseAllocationMode _allocationMode = ExpenseAllocationMode.categoryPool;
   DateTime _transactionDate = DateTime.now();
   DateTime _period = normalizePeriod(DateTime.now());
   bool _isEstimate = false;
@@ -56,18 +56,10 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
   Uint8List? _newReceiptBytes;
   String? _newReceiptLabel;
 
-  bool _useInlineAllocations = false;
-  final List<_InlineAllocRow> _allocRows = [];
-
   @override
   void dispose() {
-    _nameController.dispose();
     _amountController.dispose();
-    _sourceNoteController.dispose();
-    _notesController.dispose();
-    for (final row in _allocRows) {
-      row.controller.dispose();
-    }
+    _noteController.dispose();
     super.dispose();
   }
 
@@ -92,14 +84,11 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
   void _initFromRecord(ExpenseRecord rec) {
     if (_initialized) return;
     _initialized = true;
-    _nameController.text = rec.name;
     _amountController.text = CurrencyFormatter.formatDecimal(rec.amount);
-    _sourceNoteController.text = rec.sourceNote ?? '';
-    _notesController.text = rec.notes ?? '';
+    _noteController.text = rec.name;
     _categoryId = rec.categoryId;
     _classification = rec.classification;
     _paymentMethod = rec.paymentMethod;
-    _allocationMode = rec.allocationMode;
     _transactionDate = rec.transactionDate;
     _period = normalizePeriod(rec.period);
     _isEstimate = rec.isEstimate;
@@ -140,7 +129,7 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
 
   Future<void> _openQuickCreateCategory() async {
     final nameCtrl = TextEditingController();
-    var cls = _classification;
+    var cls = ExpenseClassification.abcOverhead;
     final created = await showDialog<ExpenseCategory>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
@@ -149,7 +138,7 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppRadius.card),
           ),
-          title: const Text('Kategori Pengeluaran Baru'),
+          title: const Text('Kategori Baru'),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -159,7 +148,7 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
                   controller: nameCtrl,
                   decoration: const InputDecoration(
                     labelText: 'Nama kategori',
-                    hintText: 'Mis. Parkir & Pengiriman',
+                    hintText: 'Mis. Parkir & Ongkir',
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -167,7 +156,7 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
                   initialValue: cls,
                   isExpanded: true,
                   decoration: const InputDecoration(
-                    labelText: 'Klasifikasi default',
+                    labelText: 'Jenis biaya',
                   ),
                   items: [
                     for (final c in ExpenseClassification.values)
@@ -229,64 +218,14 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
     }
   }
 
-  void _addAllocRow(String? defaultActivityId) {
-    setState(() {
-      final preceding = _allocRows
-          .map((r) => IndonesianNumberParser.tryParse(r.controller.text) ?? Decimal.zero)
-          .toList();
-      final remaining = AllocationMath.remainingForLastRow(preceding);
-      final initial = remaining > Decimal.zero ? remaining : Decimal.zero;
-      _allocRows.add(
-        _InlineAllocRow(
-          activityId: defaultActivityId,
-          controller: TextEditingController(
-            text: initial > Decimal.zero
-                ? CurrencyFormatter.formatDecimal(initial)
-                : '',
-          ),
-        ),
-      );
-    });
-  }
-
-  void _autoBalanceLastRow() {
-    if (_allocRows.isEmpty) return;
-    final preceding = <Decimal>[];
-    for (var i = 0; i < _allocRows.length - 1; i++) {
-      preceding.add(
-        IndonesianNumberParser.tryParse(_allocRows[i].controller.text) ??
-            Decimal.zero,
-      );
-    }
-    final remaining = AllocationMath.remainingForLastRow(preceding);
-    setState(() {
-      _allocRows.last.controller.text = remaining > Decimal.zero
-          ? CurrencyFormatter.formatDecimal(remaining)
-          : '0';
-    });
-  }
-
-  Decimal get _inlineAllocSum {
-    return AllocationMath.sum(
-      _allocRows
-          .map(
-            (r) =>
-                IndonesianNumberParser.tryParse(r.controller.text) ??
-                Decimal.zero,
-          )
-          .toList(),
-    );
-  }
-
-  Future<void> _submit() async {
+  Future<void> _submit(ExpenseCategory? selectedCategory) async {
     setState(() => _error = null);
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
-    if (_categoryId == null || _categoryId!.isEmpty) {
+    if (_categoryId == null || _categoryId!.isEmpty || selectedCategory == null) {
       setState(() {
         _error = const ValidationFailure(
           message: 'Pilih kategori pengeluaran terlebih dahulu.',
-          actionHint: 'Atau buat kategori baru menggunakan tombol + Kategori.',
         );
       });
       return;
@@ -296,60 +235,38 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
     if (amount == null || amount <= Decimal.zero) {
       setState(() {
         _error = const ValidationFailure(
-          message: 'Nominal pengeluaran harus berupa angka lebih dari 0.',
+          message: 'Nominal pengeluaran harus lebih dari Rp0.',
         );
       });
       return;
     }
 
-    List<AllocationDraftItem>? inlineAllocs;
-    if (_classification.isAbcEligible &&
-        _useInlineAllocations &&
-        _allocRows.isNotEmpty) {
-      final drafts = <AllocationDraftItem>[];
-      for (final row in _allocRows) {
-        final share = IndonesianNumberParser.tryParse(row.controller.text);
-        if (row.activityId == null || share == null) {
-          setState(() {
-            _error = const ValidationFailure(
-              message: 'Lengkapi aktivitas dan persentase pada semua baris alokasi.',
-            );
-          });
-          return;
-        }
-        drafts.add(AllocationDraftItem(activityId: row.activityId!, sharePct: share));
-      }
-      if (!AllocationMath.isValidDraft(drafts)) {
-        setState(() {
-          _error = ValidationFailure(
-            message:
-                'Total alokasi aktivitas harus tepat 100% (sekarang ${CurrencyFormatter.formatDecimal(_inlineAllocSum)}%).',
-            actionHint: 'Gunakan tombol "Genapkan 100%" pada baris terakhir.',
-          );
-        });
-        return;
-      }
-      inlineAllocs = drafts;
-    }
+    final rawNote = _noteController.text.trim();
+    // Keep entry effortless: optional note defaults name to category + short month.
+    final resolvedName = rawNote.isNotEmpty
+        ? rawNote
+        : '${selectedCategory.name} (${formatPeriodShortIndonesian(_period)})';
+    final resolvedSourceNote = rawNote.isNotEmpty
+        ? rawNote
+        : (_isEstimate ? 'Perkiraan bulanan' : 'Dicatat pengguna');
 
     setState(() => _isSaving = true);
     try {
       final input = ExpenseInput(
         id: widget.expenseId,
         categoryId: _categoryId!,
-        name: _nameController.text.trim(),
+        name: resolvedName,
         classification: _classification,
         amount: amount,
         transactionDate: _transactionDate,
         period: _period,
         paymentMethod: _paymentMethod,
-        notes: _notesController.text.trim(),
+        notes: rawNote.isEmpty ? null : rawNote,
         receiptPath: _removeExistingReceipt ? null : _existingReceiptPath,
         includeReceiptPath: _removeExistingReceipt,
         isEstimate: _isEstimate,
-        sourceNote: _sourceNoteController.text.trim(),
-        allocationMode: _allocationMode,
-        inlineAllocations: inlineAllocs,
+        sourceNote: resolvedSourceNote,
+        allocationMode: ExpenseAllocationMode.categoryPool,
       );
 
       await ref.read(periodExpensesProvider.notifier).saveExpense(
@@ -357,7 +274,6 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
             newReceiptBytes: _newReceiptBytes,
           );
       if (!mounted) return;
-      // Align active period if the user saved into a different month.
       final activePeriod = ref.read(selectedPeriodProvider);
       if (normalizePeriod(activePeriod) != normalizePeriod(_period)) {
         ref.read(selectedPeriodProvider.notifier).setPeriod(_period);
@@ -374,11 +290,6 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
   @override
   Widget build(BuildContext context) {
     final categoriesAsync = ref.watch(expenseCategoriesProvider);
-    final activities =
-        ref.watch(activitiesProvider).asData?.value ?? const [];
-    final resourceCosts =
-        ref.watch(resourceCostsProvider).asData?.value ?? const [];
-    final hasManualCosts = resourceCosts.any((c) => !c.isFromExpenseLedger);
 
     if (widget.isEdit) {
       final detailAsync = ref.watch(expenseDetailProvider(widget.expenseId!));
@@ -407,14 +318,7 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
         },
         data: (rec) {
           _initFromRecord(rec);
-          return _buildScaffold(
-            context,
-            categoriesAsync: categoriesAsync,
-            activities: activities
-                .map((a) => (id: a.id, name: a.name))
-                .toList(growable: false),
-            hasManualCosts: hasManualCosts,
-          );
+          return _buildScaffold(context, categoriesAsync);
         },
       );
     }
@@ -423,29 +327,19 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
     if (categories.isNotEmpty) {
       _initCreateDefaults(categories);
     }
-
-    return _buildScaffold(
-      context,
-      categoriesAsync: categoriesAsync,
-      activities: activities
-          .map((a) => (id: a.id, name: a.name))
-          .toList(growable: false),
-      hasManualCosts: hasManualCosts,
-    );
+    return _buildScaffold(context, categoriesAsync);
   }
 
   Widget _buildScaffold(
-    BuildContext context, {
-    required AsyncValue<List<ExpenseCategory>> categoriesAsync,
-    required List<({String id, String name})> activities,
-    required bool hasManualCosts,
-  }) {
+    BuildContext context,
+    AsyncValue<List<ExpenseCategory>> categoriesAsync,
+  ) {
     final theme = Theme.of(context);
     final categories = categoriesAsync.asData?.value ?? const [];
-    final selectableCategories = categories
+    final selectable = categories
         .where((c) => c.isActive || c.id == _categoryId)
         .toList(growable: false);
-    final selectedCategory = selectableCategories
+    final selectedCategory = selectable
         .where((c) => c.id == _categoryId)
         .cast<ExpenseCategory?>()
         .firstOrNull;
@@ -462,7 +356,7 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
       body: Form(
         key: _formKey,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 32),
           children: [
             if (_error != null) ...[
               InlineErrorBanner(
@@ -472,12 +366,7 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
               ),
               const SizedBox(height: 14),
             ],
-            if (categoriesAsync.isLoading)
-              const Padding(
-                padding: EdgeInsets.only(bottom: 12),
-                child: LinearProgressIndicator(minHeight: 2),
-              ),
-            if (!categoriesAsync.isLoading && selectableCategories.isEmpty) ...[
+            if (!categoriesAsync.isLoading && selectable.isEmpty) ...[
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
@@ -492,16 +381,10 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
                       'Belum ada kategori pengeluaran.',
                       style: theme.textTheme.titleMedium,
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Muat 15 kategori bawaan kedai kopi (gaji, listrik, air, '
-                      'internet, sewa, bahan baku, dll) agar pencatatan cepat.',
-                      style: theme.textTheme.bodySmall,
-                    ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 6),
                     SecondaryButton(
                       key: const Key('expense_form_seed_categories'),
-                      label: 'Buat 15 Kategori Bawaan',
+                      label: 'Muat Kategori Bawaan Kedai Kopi',
                       onPressed: () async {
                         await ref
                             .read(expenseCategoriesProvider.notifier)
@@ -513,6 +396,7 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
               ),
               const SizedBox(height: 14),
             ],
+            // 1. Kategori
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -522,10 +406,10 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
                     initialValue: selectedCategory?.id,
                     isExpanded: true,
                     decoration: const InputDecoration(
-                      labelText: 'Kategori pengeluaran',
+                      labelText: 'Kategori',
                     ),
                     items: [
-                      for (final cat in selectableCategories)
+                      for (final cat in selectable)
                         DropdownMenuItem(
                           value: cat.id,
                           child: Text(
@@ -536,9 +420,7 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
                     ],
                     onChanged: (value) {
                       if (value == null) return;
-                      final match = selectableCategories.firstWhere(
-                        (c) => c.id == value,
-                      );
+                      final match = selectable.firstWhere((c) => c.id == value);
                       setState(() {
                         _categoryId = match.id;
                         if (!widget.isEdit) {
@@ -571,17 +453,7 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
               ],
             ),
             const SizedBox(height: 14),
-            TextFormField(
-              key: const Key('expense_name_field'),
-              controller: _nameController,
-              decoration: const InputDecoration(
-                labelText: 'Nama pengeluaran / keterangan',
-                hintText: 'Mis. Token Listrik PLN #1 atau Gaji Barista Nov',
-              ),
-              validator: (v) =>
-                  (v?.trim().isEmpty ?? true) ? 'Nama wajib diisi' : null,
-            ),
-            const SizedBox(height: 14),
+            // 2. Nominal
             TextFormField(
               key: const Key('expense_amount_field'),
               controller: _amountController,
@@ -601,508 +473,173 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
               },
             ),
             const SizedBox(height: 14),
-            Row(
-              children: [
-                Expanded(
-                  child: InkWell(
-                    key: const Key('expense_date_picker'),
-                    onTap: _pickTransactionDate,
-                    borderRadius: BorderRadius.circular(AppRadius.button),
-                    child: InputDecorator(
-                      decoration: const InputDecoration(
-                        labelText: 'Tanggal transaksi',
-                        suffixIcon: Icon(Icons.calendar_today_outlined, size: 17),
-                      ),
-                      child: Text(formatDateIndonesian(_transactionDate)),
-                    ),
+            // 3. Tanggal
+            InkWell(
+              key: const Key('expense_date_picker'),
+              onTap: _pickTransactionDate,
+              borderRadius: BorderRadius.circular(AppRadius.button),
+              child: InputDecorator(
+                decoration: const InputDecoration(
+                  labelText: 'Tanggal',
+                  suffixIcon: Icon(Icons.calendar_today_outlined, size: 17),
+                ),
+                child: Text(formatDateIndonesian(_transactionDate)),
+              ),
+            ),
+            const SizedBox(height: 14),
+            // 4. Keterangan (opsional)
+            TextFormField(
+              key: const Key('expense_name_field'),
+              controller: _noteController,
+              maxLines: 2,
+              decoration: const InputDecoration(
+                labelText: 'Keterangan (opsional)',
+                hintText: 'Mis. Token listrik bar, nota kopi, atau slip gaji',
+              ),
+            ),
+            const SizedBox(height: 12),
+            // Concise single-line explanation of HPP effect (anti-double-counting without jargon)
+            Container(
+              key: const Key('expense_anti_double_count_banner'),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: AppColors.line),
+              ),
+              child: Text(
+                '${_classification.shortLabel}: ${_classification.explanation}',
+                style: theme.textTheme.bodySmall?.copyWith(fontSize: 11.5),
+              ),
+            ),
+            const SizedBox(height: 12),
+            // Collapsed optional settings (keeps primary form to 4 simple fields!)
+            Theme(
+              data: theme.copyWith(dividerColor: Colors.transparent),
+              child: ExpansionTile(
+                key: const Key('expense_more_options_tile'),
+                tilePadding: EdgeInsets.zero,
+                childrenPadding: const EdgeInsets.only(top: 6, bottom: 8),
+                title: Text(
+                  'Opsi tambahan (opsional)',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: AppColors.ink,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: InputDecorator(
+                subtitle: Text(
+                  '${_paymentMethod.label} · ${_isEstimate ? 'Perkiraan' : 'Aktual'} · ${formatPeriodShortIndonesian(_period)}',
+                  style: theme.textTheme.bodySmall?.copyWith(fontSize: 11),
+                ),
+                children: [
+                  DropdownButtonFormField<ExpenseClassification>(
+                    key: const Key('expense_class_dropdown'),
+                    initialValue: _classification,
+                    isExpanded: true,
                     decoration: const InputDecoration(
-                      labelText: 'Periode bulan',
+                      labelText: 'Pengelompokan biaya',
                     ),
-                    child: Row(
-                      children: [
-                        InkWell(
-                          onTap: () => setState(
-                            () => _period = DateTime(
-                              _period.year,
-                              _period.month - 1,
-                              1,
-                            ),
-                          ),
-                          child: const Icon(Icons.chevron_left, size: 18),
-                        ),
-                        Expanded(
+                    items: [
+                      for (final c in ExpenseClassification.values)
+                        DropdownMenuItem(
+                          value: c,
                           child: Text(
-                            formatPeriodShortIndonesian(_period),
-                            textAlign: TextAlign.center,
+                            c.label,
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        InkWell(
-                          onTap: () => setState(
-                            () => _period = DateTime(
-                              _period.year,
-                              _period.month + 1,
-                              1,
-                            ),
-                          ),
-                          child: const Icon(Icons.chevron_right, size: 18),
-                        ),
-                      ],
-                    ),
+                    ],
+                    onChanged: (v) {
+                      if (v != null) setState(() => _classification = v);
+                    },
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            const SectionMicroLabel('Metode pembayaran'),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final method in PaymentMethod.values)
-                  ChoiceChip(
-                    key: Key('expense_method_${method.dbValue}'),
-                    label: Text(method.label),
-                    selected: _paymentMethod == method,
-                    selectedColor: AppColors.ink,
-                    backgroundColor: AppColors.surface,
-                    labelStyle: TextStyle(
-                      fontSize: 12,
-                      color: _paymentMethod == method
-                          ? AppColors.background
-                          : AppColors.ink,
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<PaymentMethod>(
+                    initialValue: _paymentMethod,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Cara bayar',
                     ),
-                    onSelected: (_) => setState(() => _paymentMethod = method),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 18),
-            const SectionMicroLabel('Klasifikasi & dampak ke HPP'),
-            const SizedBox(height: 8),
-            for (final cls in ExpenseClassification.values)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: InkWell(
-                  key: Key('expense_class_${cls.dbValue}'),
-                  borderRadius: BorderRadius.circular(8),
-                  onTap: () => setState(() => _classification = cls),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 10,
-                    ),
-                    decoration: BoxDecoration(
-                      color: _classification == cls
-                          ? AppColors.surface
-                          : AppColors.background,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: _classification == cls
-                            ? (cls.isAbcEligible
-                                ? AppColors.accent
-                                : AppColors.ink)
-                            : AppColors.line,
-                        width: _classification == cls ? 1.4 : 1,
-                      ),
-                    ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(
-                          _classification == cls
-                              ? Icons.radio_button_checked
-                              : Icons.radio_button_off,
-                          size: 18,
-                          color: _classification == cls
-                              ? (cls.isAbcEligible
-                                  ? AppColors.accent
-                                  : AppColors.ink)
-                              : AppColors.muted,
+                    items: [
+                      for (final m in PaymentMethod.values)
+                        DropdownMenuItem(
+                          value: m,
+                          child: Text(m.label, overflow: TextOverflow.ellipsis),
                         ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                cls.label,
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                cls.explanation,
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  fontSize: 11.5,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
+                    ],
+                    onChanged: (v) {
+                      if (v != null) setState(() => _paymentMethod = v);
+                    },
                   ),
-                ),
-              ),
-            const SizedBox(height: 8),
-            _AntiDoubleCountingBanner(
-              classification: _classification,
-              hasManualCosts: hasManualCosts,
-              categoryHasDefaultAllocation:
-                  selectedCategory?.hasValidDefaultAllocation ?? false,
-            ),
-            if (_classification.isAbcEligible) ...[
-              const SizedBox(height: 16),
-              const SectionMicroLabel('Mode alokasi ke pool ABC'),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  for (final mode in ExpenseAllocationMode.values)
-                    Expanded(
-                      child: Padding(
-                        padding: EdgeInsets.only(
-                          right: mode == ExpenseAllocationMode.categoryPool
-                              ? 8
-                              : 0,
-                        ),
-                        child: InkWell(
-                          key: Key('expense_alloc_mode_${mode.dbValue}'),
-                          onTap: () => setState(() => _allocationMode = mode),
-                          borderRadius: BorderRadius.circular(8),
-                          child: Container(
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(
-                              color: _allocationMode == mode
-                                  ? AppColors.ink
-                                  : AppColors.surface,
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(
-                                color: _allocationMode == mode
-                                    ? AppColors.ink
-                                    : AppColors.line,
-                              ),
-                            ),
-                            child: Text(
-                              mode.label,
-                              textAlign: TextAlign.center,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                fontSize: 11.5,
-                                color: _allocationMode == mode
-                                    ? AppColors.background
-                                    : AppColors.ink,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
+                  const SizedBox(height: 10),
+                  SwitchListTile(
+                    key: const Key('expense_estimate_switch'),
+                    contentPadding: EdgeInsets.zero,
+                    value: _isEstimate,
+                    activeThumbColor: AppColors.accent,
+                    title: const Text('Tandai sebagai nilai perkiraan'),
+                    subtitle: Text(
+                      'Aktifkan jika nominal belum final dan akan diperbarui nanti.',
+                      style: theme.textTheme.bodySmall?.copyWith(fontSize: 11),
                     ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              Text(
-                _allocationMode.description,
-                style: theme.textTheme.bodySmall?.copyWith(fontSize: 11.5),
-              ),
-              if (activities.isNotEmpty) ...[
-                const SizedBox(height: 10),
-                CheckboxListTile(
-                  key: const Key('expense_inline_alloc_toggle'),
-                  contentPadding: EdgeInsets.zero,
-                  value: _useInlineAllocations,
-                  title: Text(
-                    'Atur pembagian aktivitas 100% langsung di sini (opsional)',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: AppColors.ink,
-                      fontWeight: FontWeight.w500,
-                    ),
+                    onChanged: (v) => setState(() => _isEstimate = v),
                   ),
-                  subtitle: Text(
-                    selectedCategory?.hasValidDefaultAllocation == true
-                        ? 'Jika tidak dicentang, alokasi default kategori (100%) dipakai otomatis.'
-                        : 'Anda juga bisa mengaturnya nanti melalui ABC → Biaya Sumber Daya.',
-                    style: theme.textTheme.bodySmall?.copyWith(fontSize: 11),
-                  ),
-                  onChanged: (val) {
-                    setState(() {
-                      _useInlineAllocations = val ?? false;
-                      if (_useInlineAllocations && _allocRows.isEmpty) {
-                        _addAllocRow(activities.first.id);
-                      }
-                    });
-                  },
-                ),
-                if (_useInlineAllocations) ...[
-                  for (var i = 0; i < _allocRows.length; i++)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            flex: 3,
-                            child: DropdownButtonFormField<String>(
-                              initialValue: _allocRows[i].activityId,
-                              isExpanded: true,
-                              decoration: const InputDecoration(
-                                labelText: 'Aktivitas',
-                                contentPadding: EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 8,
-                                ),
-                              ),
-                              items: [
-                                for (final a in activities)
-                                  DropdownMenuItem(
-                                    value: a.id,
-                                    child: Text(
-                                      a.name,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                              ],
-                              onChanged: (v) =>
-                                  setState(() => _allocRows[i].activityId = v),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            flex: 2,
-                            child: TextFormField(
-                              controller: _allocRows[i].controller,
-                              keyboardType:
-                                  const TextInputType.numberWithOptions(
-                                decimal: true,
-                              ),
-                              onChanged: (_) => setState(() {}),
-                              decoration: const InputDecoration(
-                                labelText: 'Porsi',
-                                suffixText: '%',
-                                contentPadding: EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 8,
-                                ),
-                              ),
-                            ),
-                          ),
-                          IconButton(
-                            tooltip: 'Hapus baris',
-                            onPressed: () {
-                              setState(() {
-                                _allocRows[i].controller.dispose();
-                                _allocRows.removeAt(i);
-                              });
-                            },
-                            icon: const Icon(Icons.close, size: 18),
-                          ),
-                        ],
-                      ),
-                    ),
+                  const SizedBox(height: 8),
                   Row(
                     children: [
-                      Text(
-                        'Total: ${CurrencyFormatter.formatDecimal(_inlineAllocSum)}%',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          fontWeight: FontWeight.w600,
-                          color: _inlineAllocSum == AllocationMath.hundred
-                              ? AppColors.success
-                              : AppColors.danger,
+                      Expanded(
+                        child: SecondaryButton(
+                          key: const Key('expense_pick_receipt_btn'),
+                          label: _newReceiptLabel != null
+                              ? 'Ganti Foto ($_newReceiptLabel)'
+                              : (_existingReceiptPath != null &&
+                                      !_removeExistingReceipt)
+                                  ? 'Ganti Foto Nota'
+                                  : 'Lampirkan Foto Nota',
+                          onPressed: _pickReceipt,
                         ),
                       ),
-                      const Spacer(),
-                      TextButton(
-                        onPressed: _autoBalanceLastRow,
-                        child: const Text('Genapkan 100%'),
-                      ),
-                      TextButton(
-                        onPressed: () {
-                          final used = _allocRows
-                              .map((r) => r.activityId)
-                              .whereType<String>()
-                              .toSet();
-                          final next = activities
-                              .where((a) => !used.contains(a.id))
-                              .firstOrNull;
-                          _addAllocRow(next?.id ?? activities.first.id);
-                        },
-                        child: const Text('+ Baris'),
-                      ),
+                      if (_newReceiptBytes != null ||
+                          (_existingReceiptPath != null &&
+                              !_removeExistingReceipt))
+                        IconButton(
+                          tooltip: 'Hapus lampiran',
+                          onPressed: () => setState(() {
+                            _newReceiptBytes = null;
+                            _newReceiptLabel = null;
+                            _removeExistingReceipt = true;
+                          }),
+                          icon: const Icon(
+                            Icons.delete_outline,
+                            color: AppColors.danger,
+                          ),
+                        ),
                     ],
                   ),
-                ],
-              ],
-            ],
-            const SizedBox(height: 18),
-            SourceNoteSection(
-              isEstimate: _isEstimate,
-              onEstimateChanged: (v) => setState(() => _isEstimate = v),
-              controller: _sourceNoteController,
-              estimateKey: const Key('expense_estimate_btn'),
-              actualKey: const Key('expense_actual_btn'),
-              fieldKey: const Key('expense_source_note_field'),
-              suggestions: const [
-                'Nota',
-                'Struk PLN',
-                'Slip gaji',
-                'Tagihan',
-                'Mutasi bank',
-                'Perkiraan awal',
-              ],
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              key: const Key('expense_notes_field'),
-              controller: _notesController,
-              maxLines: 2,
-              decoration: const InputDecoration(
-                labelText: 'Catatan tambahan (opsional)',
-                hintText: 'Detail pemasok, nomor meter, atau keterangan shift',
-              ),
-            ),
-            const SizedBox(height: 16),
-            const SectionMicroLabel('Lampiran struk / nota (opsional, maks 200 KB)'),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(
-                  child: SecondaryButton(
-                    key: const Key('expense_pick_receipt_btn'),
-                    label: _newReceiptLabel != null
-                        ? 'Ganti Foto ($_newReceiptLabel)'
-                        : (_existingReceiptPath != null &&
-                                !_removeExistingReceipt)
-                            ? 'Ganti Foto Struk Tersimpan'
-                            : 'Unggah Foto Struk / Nota',
-                    onPressed: _pickReceipt,
-                  ),
-                ),
-                if (_newReceiptBytes != null ||
-                    (_existingReceiptPath != null && !_removeExistingReceipt))
-                  IconButton(
-                    tooltip: 'Hapus lampiran',
-                    onPressed: () => setState(() {
-                      _newReceiptBytes = null;
-                      _newReceiptLabel = null;
-                      _removeExistingReceipt = true;
-                    }),
-                    icon: const Icon(
-                      Icons.delete_outline,
-                      color: AppColors.danger,
+                  if (_newReceiptBytes != null) ...[
+                    const SizedBox(height: 8),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: Image.memory(
+                        _newReceiptBytes!,
+                        height: 140,
+                        width: double.infinity,
+                        fit: BoxFit.cover,
+                      ),
                     ),
-                  ),
-              ],
-            ),
-            if (_newReceiptBytes != null) ...[
-              const SizedBox(height: 8),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: Image.memory(
-                  _newReceiptBytes!,
-                  height: 140,
-                  width: double.infinity,
-                  fit: BoxFit.cover,
-                ),
+                  ],
+                ],
               ),
-            ],
-            const SizedBox(height: 24),
+            ),
+            const SizedBox(height: 18),
             PrimaryButton(
               key: const Key('expense_save_button'),
               label: widget.isEdit ? 'Simpan Perubahan' : 'Simpan Pengeluaran',
               isLoading: _isSaving,
-              onPressed: _isSaving ? null : _submit,
+              onPressed: _isSaving ? null : () => _submit(selectedCategory),
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _InlineAllocRow {
-  _InlineAllocRow({required this.activityId, required this.controller});
-
-  String? activityId;
-  final TextEditingController controller;
-}
-
-class _AntiDoubleCountingBanner extends StatelessWidget {
-  const _AntiDoubleCountingBanner({
-    required this.classification,
-    required this.hasManualCosts,
-    required this.categoryHasDefaultAllocation,
-  });
-
-  final ExpenseClassification classification;
-  final bool hasManualCosts;
-  final bool categoryHasDefaultAllocation;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final (String title, String body, Color borderColor) =
-        switch (classification) {
-      ExpenseClassification.directMaterial => (
-          'Anti hitung ganda: tidak masuk pool ABC',
-          'Pembelian bahan baku & kemasan resep tetap tercatat di total pengeluaran '
-              'bulanan dan dibandingkan dengan konsumsi resep di Laporan. Harga satuan '
-              'untuk HPP tetap diambil dari tab Bahan.',
-          AppColors.ink.withValues(alpha: 0.25),
-        ),
-      ExpenseClassification.periodExpense => (
-          'Biaya periode di luar HPP menu',
-          'Biaya ini dicatat pada laporan pengeluaran operasional, namun tidak '
-              'dibebankan ke HPP per gelas/porsi.',
-          AppColors.line,
-        ),
-      ExpenseClassification.unexpectedExpense => (
-          'Dipisahkan agar HPP tetap stabil',
-          'Pengeluaran insidental/darurat tampil terpisah di laporan bulanan '
-              'sehingga lonjakan sementara tidak mendistorsi saran harga jual.',
-          AppColors.warning.withValues(alpha: 0.45),
-        ),
-      ExpenseClassification.abcLabor || ExpenseClassification.abcOverhead => (
-          hasManualCosts
-              ? 'Periksa biaya manual di ABC agar tidak dobel'
-              : 'Otomatis tersinkron ke Biaya Sumber Daya ABC',
-          hasManualCosts
-              ? 'Periode ini masih memiliki biaya sumber daya manual. Pastikan pos yang '
-                  'sama tidak dicatat dua kali (di Pengeluaran dan di input manual ABC).'
-              : (categoryHasDefaultAllocation
-                  ? 'Nominal langsung ditambahkan ke pool ABC periode ini beserta alokasi default 100% kategori.'
-                  : 'Nominal langsung masuk pool ABC periode ini. Setelah simpan, pastikan alokasi 100% ke aktivitas sudah diatur.'),
-          hasManualCosts
-              ? AppColors.warning
-              : AppColors.success.withValues(alpha: 0.4),
-        ),
-    };
-
-    return Container(
-      key: const Key('expense_anti_double_count_banner'),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: borderColor),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: AppColors.ink,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 3),
-          Text(body, style: theme.textTheme.bodySmall?.copyWith(fontSize: 11.5)),
-        ],
       ),
     );
   }

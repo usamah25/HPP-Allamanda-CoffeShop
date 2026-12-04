@@ -66,7 +66,7 @@ void main() {
       when(() => mockAuth.currentUser).thenReturn(sbUser);
       when(
         () => mockClient.rpc<String>(
-          'create_workspace',
+          'create_workspace_with_initial_data',
           params: {'p_name': 'Allamanda'},
         ),
       ).thenThrow(

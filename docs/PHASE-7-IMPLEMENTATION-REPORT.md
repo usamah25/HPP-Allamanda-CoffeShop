@@ -114,5 +114,26 @@ Key principles preserved throughout:
   - `WorkspaceSwitcherSheet` switching between `Demo Okt–Nov 2026` (`DEMO` banner visible, delete icon shown for `owner`) and `Preview FX-01` (`DEMO` banner hidden, no delete icon)
   - `Laporan → Pengeluaran`: summary, 5-classification `BarChart`, category bars, Oct–Nov `LineChart`, 3-tier reconciliation `Sinkron Rp0`, 8-menu Oct→Nov HPP comparison, PDF download (`Laporan_HPP_Allamanda_Kopi_Demo_OktNov_2026_2026-11.pdf`), and Excel download (`Laporan_HPP_Allamanda_Kopi_Demo_OktNov_2026_2026-11.xlsx`)
 - GitHub Actions CI (`phase7/operational-expenses`):
-  - SQL foundation Run #37 (`a7a8a7e`): **GREEN** (`https://github.com/usamah25/HPP-Allamanda-CoffeShop/actions/runs/47251718771` — `engine` & `test` both Success)
-  - Final full Phase 7 CI run: triggered by Flutter + tests + docs push on `phase7/operational-expenses` (verified in final delivery report)
+  - SQL foundation Run #37 (`a7a8a7e`): **GREEN** (`https://github.com/usamah25/HPP-Allamanda-CoffeShop/actions/runs/47251718771`)
+  - Initial Phase 7 Run #38 (`8259fa0`): **GREEN** (`https://github.com/usamah25/HPP-Allamanda-CoffeShop/actions/runs/47257498733` — `180/180` tests, `engine` & `test` Success)
+
+---
+
+## 7. Revision — Unified Primary Workspace, Provenance (`0010`) & Simplified Jargon-Free UX
+
+Following client requirement correction, the application was unified into **one primary business workspace** (removing separate Demo Workspace separation, workspace switcher, prominent `DEMO` banner, and destructive demo reset button) while keeping the complete October & November 2026 initial simulation dataset editable and safe:
+
+1. **Additive Migration `0010_unified_workspace_seed_and_copy.sql`** (`supabase/tests/unified_seed_and_copy_test.sql`):
+   - Added enum `public.record_source_type` (`seed_simulation` | `user_entry`) and provenance columns on `expenses` (+ `seed_key`, `copied_from_expense_id`), `ingredients`, `ingredient_price_history`, `products`, `production_volumes`, `activity_capacity`, `calculations`, and `resource_costs.origin_type`.
+   - `BEFORE INSERT` tagging triggers tag rows as `seed_simulation` at insert time (preserving immutable `calculations` without any `UPDATE`).
+   - `BEFORE UPDATE` promotion triggers automatically promote an edited `seed_simulation` record to `user_entry` without modifying sibling rows or other months.
+   - `ensure_initial_oct_nov_2026_seed(p_workspace)` and `create_workspace_with_initial_data(p_name)` preload Oct–Nov 2026 directly into the primary workspace (`is_demo = false`, protected from `delete_demo_workspace`), strictly **idempotent** (never duplicates, never overwrites edits, never re-inserts deleted rows).
+   - `copy_expenses_to_period(p_workspace, p_target_period, p_items)` copies checked & edited prior-month rows into future months (e.g., December 2026+) as editable starting estimates (`is_estimate = true`, `source_type = 'user_entry'`), idempotent via `uq_expenses_copied_source_period`.
+   - Background helpers `ensure_period_capacities` & `ensure_default_category_allocation` keep the exact two-stage ABC Postgres engine (`0001`–`0006` frozen) running seamlessly with zero manual ABC configuration in the UI.
+   - `period_data_origin(p_workspace, p_period)` supplies understated disclosure text solely for periods containing `seed_simulation` rows.
+2. **Simplified Jargon-Free Flutter UI:**
+   - **Single Workspace Header (`AppShell`):** Removed `WorkspaceSwitcherSheet`, `DEMO` badge, amber `Mode Simulasi Demo` strip, and `DemoWorkspaceRepository`.
+   - **Beranda (`DataReadinessScreen`):** Uncluttered owner dashboard (monthly expense total, MoM %, production total, active menu count, `Catat Pengeluaran`, `Hitung HPP & Harga Jual`, menu HPP & margin list, and `Salin Biaya Bulan Lalu` prompt on empty future months).
+   - **Biaya Tab (`CostsAndExpensesHubScreen`):** 2 plain segments (`Pengeluaran` | `Produksi Bulanan`). Replaced `Pos Rutin` recurring engine & `Pengaturan ABC` submenu with **`Salin Bulan Lalu`** (`CopyPreviousMonthScreen`: checkboxes + editable Rupiah amounts, `unexpected_expense` & `direct_material` unchecked by default) and simple **`Kategori`** CRUD.
+   - **4-Field Expense Form (`ExpenseFormScreen`):** `Kategori`, `Nominal (Rp)`, `Tanggal`, `Keterangan (opsional)` — with cara bayar, pengelompokan biaya, perkiraan/aktual, and optional receipt photo folded inside `Opsi tambahan`.
+   - **Laporan Tab (`ReportsHubScreen` & `ExpenseReportTab`):** 3 plain tabs (`Pengeluaran` | `Riwayat HPP` | `Analisis`), zero `ABC`/`Cost Pool`/`sync_gap` jargon, calm note only on periods containing initial simulation rows, and plain Indonesian labels across PDF & Excel exports (Excel `Pengeluaran` sheet now includes `Asal Data` = `Simulasi awal` / `Dicatat pengguna`).

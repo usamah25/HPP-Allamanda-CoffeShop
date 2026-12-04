@@ -159,9 +159,30 @@ class PeriodExpensesController extends AsyncNotifier<List<ExpenseRecord>> {
     await reload();
   }
 
+  Future<int> copyFromPreviousMonth(List<CopyExpenseItemInput> items) async {
+    final workspace = ref.read(activeWorkspaceProvider);
+    final period = ref.read(selectedPeriodProvider);
+    if (workspace == null) {
+      throw const AuthFailure(message: 'Workspace aktif tidak ditemukan.');
+    }
+    final repo = ref.read(expenseRepositoryProvider);
+    final inserted = await repo.copyExpensesToPeriod(
+      workspaceId: workspace.id,
+      targetPeriod: period,
+      items: items,
+    );
+    _invalidateDependentProviders('');
+    await reload();
+    return inserted;
+  }
+
   void _invalidateDependentProviders(String expenseId) {
-    ref.invalidate(expenseDetailProvider(expenseId));
+    if (expenseId.isNotEmpty) {
+      ref.invalidate(expenseDetailProvider(expenseId));
+    }
     ref.invalidate(allExpensesProvider);
+    ref.invalidate(previousPeriodExpensesProvider);
+    ref.invalidate(periodDataOriginProvider);
     ref.invalidate(expenseSummaryProvider);
     ref.invalidate(fullCostReconciliationProvider);
     ref.invalidate(resourceCostsProvider);
@@ -170,6 +191,26 @@ class PeriodExpensesController extends AsyncNotifier<List<ExpenseRecord>> {
     ref.invalidate(hppCalculationProvider);
   }
 }
+
+/// Expenses from the calendar month immediately preceding `selectedPeriodProvider`.
+final previousPeriodExpensesProvider =
+    FutureProvider<List<ExpenseRecord>>((ref) async {
+  final workspace = ref.watch(activeWorkspaceProvider);
+  final period = ref.watch(selectedPeriodProvider);
+  if (workspace == null) return const [];
+  final prev = DateTime(period.year, period.month - 1, 1);
+  final repo = ref.watch(expenseRepositoryProvider);
+  return repo.listExpenses(workspaceId: workspace.id, period: prev);
+});
+
+/// Provenance summary (`seed_simulation` vs `user_entry`) for the selected period.
+final periodDataOriginProvider = FutureProvider<PeriodDataOrigin>((ref) async {
+  final workspace = ref.watch(activeWorkspaceProvider);
+  final period = ref.watch(selectedPeriodProvider);
+  if (workspace == null) return PeriodDataOrigin.empty(period);
+  final repo = ref.watch(expenseRepositoryProvider);
+  return repo.getPeriodDataOrigin(workspaceId: workspace.id, period: period);
+});
 
 /// All workspace expenses across periods for multi-month trend comparisons.
 final allExpensesProvider = FutureProvider<List<ExpenseRecord>>((ref) async {

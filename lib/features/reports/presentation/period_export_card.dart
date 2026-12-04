@@ -8,7 +8,6 @@ import 'package:allamanda_hpp/features/auth/presentation/auth_providers.dart';
 import 'package:allamanda_hpp/features/expenses/domain/expense_models.dart';
 import 'package:allamanda_hpp/features/expenses/presentation/expense_providers.dart';
 import 'package:allamanda_hpp/features/history/domain/calculation_history_models.dart';
-import 'package:allamanda_hpp/features/readiness/presentation/readiness_providers.dart';
 import 'package:allamanda_hpp/features/reconciliation/presentation/reconciliation_providers.dart';
 import 'package:allamanda_hpp/features/reports/data/excel_report_builder.dart';
 import 'package:allamanda_hpp/features/reports/data/pdf_report_builder.dart';
@@ -39,11 +38,13 @@ class _PeriodExportCardState extends ConsumerState<PeriodExportCard> {
   AppFailure? _error;
 
   String _dataStatusLabel() {
-    final readiness = ref.read(dataReadinessProvider).asData?.value;
-    if (readiness != null && readiness.estimateInputs > 0) {
-      return 'Terdapat Estimasi (${readiness.estimateInputs}/${readiness.totalInputs} masukan)';
+    final origin = ref.read(periodDataOriginProvider).asData?.value;
+    if (origin != null && origin.hasSeedSimulation) {
+      return origin.isAllSeedSimulation
+          ? 'Data Simulasi Awal (${formatPeriodIndonesian(widget.period)})'
+          : 'Campuran Simulasi Awal & Pencatatan Pengguna';
     }
-    return 'Data Aktual';
+    return 'Pencatatan Usaha';
   }
 
   Future<void> _export(String kind) async {
@@ -140,9 +141,9 @@ class _PeriodExportCardState extends ConsumerState<PeriodExportCard> {
           const SizedBox(height: 4),
           Text(
             hasExportableData
-                ? 'Unduh atau bagikan ringkasan rekonsiliasi, pengeluaran operasional, & snapshot HPP '
+                ? 'Unduh atau bagikan ringkasan pengeluaran operasional & HPP menu '
                     '${formatPeriodIndonesian(widget.period)} dalam format PDF atau Excel (.xlsx).'
-                : 'Belum ada data rekonsiliasi, pengeluaran, maupun snapshot HPP pada '
+                : 'Belum ada data pengeluaran maupun HPP pada '
                     '${formatPeriodIndonesian(widget.period)} untuk diekspor.',
             style: theme.textTheme.bodySmall,
           ),

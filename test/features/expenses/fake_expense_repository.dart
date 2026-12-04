@@ -279,6 +279,7 @@ class FakeExpenseRepository implements ExpenseRepository {
           : ExpenseAllocationMode.categoryPool,
       resourceCostId: rcId,
       recurringTemplateId: input.recurringTemplateId,
+      sourceType: RecordSourceType.userEntry,
       createdAt: DateTime.now(),
     );
     final idx = expenses.indexWhere((e) => e.id == id);
@@ -450,6 +451,78 @@ class FakeExpenseRepository implements ExpenseRepository {
       theoreticalRecipeMaterial: theoreticalRecipeMaterial,
       materialPurchaseVariance:
           summary.directMaterialTotal - theoreticalRecipeMaterial,
+    );
+  }
+
+  @override
+  Future<int> copyExpensesToPeriod({
+    required String workspaceId,
+    required DateTime targetPeriod,
+    required List<CopyExpenseItemInput> items,
+  }) async {
+    final norm = normalizePeriod(targetPeriod);
+    final lastDay = DateTime(norm.year, norm.month + 1, 0).day;
+    var inserted = 0;
+    for (final item in items) {
+      final exists = expenses.any(
+        (e) =>
+            e.workspaceId == workspaceId &&
+            e.copiedFromExpenseId == item.sourceExpenseId &&
+            normalizePeriod(e.period) == norm,
+      );
+      if (exists) continue;
+      final cat = categories.where((c) => c.id == item.categoryId).firstOrNull;
+      final day = item.dayOfMonth.clamp(1, lastDay);
+      final id = 'exp-copy-${_seq++}';
+      expenses.add(
+        ExpenseRecord(
+          id: id,
+          workspaceId: workspaceId,
+          categoryId: item.categoryId,
+          categoryName: cat?.name ?? 'Kategori',
+          name: item.name.trim(),
+          classification: item.classification,
+          amount: item.amount,
+          transactionDate: DateTime(norm.year, norm.month, day),
+          period: norm,
+          paymentMethod: item.paymentMethod,
+          notes: item.notes,
+          isEstimate: true,
+          sourceNote: 'Salinan bulan sebelumnya (nilai awal — silakan sesuaikan)',
+          sourceType: RecordSourceType.userEntry,
+          copiedFromExpenseId: item.sourceExpenseId,
+          createdAt: DateTime.now(),
+        ),
+      );
+      inserted += 1;
+    }
+    return inserted;
+  }
+
+  @override
+  Future<PeriodDataOrigin> getPeriodDataOrigin({
+    required String workspaceId,
+    required DateTime period,
+  }) async {
+    final norm = normalizePeriod(period);
+    final list = expenses.where(
+      (e) => e.workspaceId == workspaceId && normalizePeriod(e.period) == norm,
+    );
+    var seedCnt = 0;
+    var userCnt = 0;
+    for (final e in list) {
+      if (e.isSeedSimulation) {
+        seedCnt += 1;
+      } else {
+        userCnt += 1;
+      }
+    }
+    return PeriodDataOrigin(
+      period: norm,
+      expenseSeedCount: seedCnt,
+      expenseUserCount: userCnt,
+      calcSeedCount: 0,
+      calcUserCount: 0,
     );
   }
 }

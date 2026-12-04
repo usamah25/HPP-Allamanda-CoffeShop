@@ -16,7 +16,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-/// Main operational expense ledger & overview inside Tab 4 (`Biaya` → `Pengeluaran`).
+/// Clean, jargon-free operational expense ledger inside Tab 4 (`Biaya` → `Pengeluaran`).
 class ExpensesOverviewTab extends ConsumerStatefulWidget {
   const ExpensesOverviewTab({
     super.key,
@@ -62,7 +62,6 @@ class _ExpensesOverviewTabState extends ConsumerState<ExpensesOverviewTab> {
         final hay = [
           r.name,
           r.categoryName ?? '',
-          r.sourceNote ?? '',
           r.notes ?? '',
         ].join(' ').toLowerCase();
         if (!hay.contains(query)) return false;
@@ -73,7 +72,7 @@ class _ExpensesOverviewTabState extends ConsumerState<ExpensesOverviewTab> {
 
   Future<void> _refresh() async {
     ref.invalidate(expenseSummaryProvider);
-    ref.invalidate(allExpensesProvider);
+    ref.invalidate(periodDataOriginProvider);
     await ref.read(periodExpensesProvider.notifier).reload();
   }
 
@@ -81,11 +80,9 @@ class _ExpensesOverviewTabState extends ConsumerState<ExpensesOverviewTab> {
   Widget build(BuildContext context) {
     final summaryAsync = ref.watch(expenseSummaryProvider);
     final expensesAsync = ref.watch(periodExpensesProvider);
+    final origin = ref.watch(periodDataOriginProvider).asData?.value;
     final categories =
         ref.watch(expenseCategoriesProvider).asData?.value ?? const [];
-    final allExpenses =
-        ref.watch(allExpensesProvider).asData?.value ?? const [];
-    final trends = ExpenseAggregator.buildMonthlyTrends(allExpenses);
     final theme = Theme.of(context);
 
     final activeFilterCategory = _selectedCategoryId != null &&
@@ -99,11 +96,11 @@ class _ExpensesOverviewTabState extends ConsumerState<ExpensesOverviewTab> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 14, 20, 32),
         children: [
-          const AccentTitle(prefix: 'Pengeluaran ', accentWord: 'Operasional'),
+          const AccentTitle(prefix: 'Biaya ', accentWord: 'Operasional'),
           const SizedBox(height: 4),
           Text(
-            'Catat seluruh pengeluaran kedai di satu tempat. Biaya Tenaga Kerja & '
-            'Overhead produksi otomatis tersinkron ke pool ABC tanpa hitung ganda.',
+            'Catat pengeluaran bulanan kedai dengan cepat. Biaya gaji & operasional '
+            'otomatis masuk ke perhitungan HPP produk.',
             style: theme.textTheme.bodySmall,
           ),
           const SizedBox(height: 12),
@@ -120,17 +117,18 @@ class _ExpensesOverviewTabState extends ConsumerState<ExpensesOverviewTab> {
             children: [
               Expanded(
                 child: SecondaryButton(
-                  key: const Key('expense_categories_button'),
-                  label: 'Kategori (${categories.where((c) => c.isActive).length})',
-                  onPressed: () => context.push(AppRoutes.expenseCategories),
+                  key: const Key('expense_copy_prev_button'),
+                  label: 'Salin Bulan Lalu',
+                  onPressed: () => context.push(AppRoutes.expenseCopyPrevious),
                 ),
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: SecondaryButton(
-                  key: const Key('expense_recurring_button'),
-                  label: 'Pos Rutin',
-                  onPressed: () => context.push(AppRoutes.expenseRecurring),
+                  key: const Key('expense_categories_button'),
+                  label:
+                      'Kategori (${categories.where((c) => c.isActive).length})',
+                  onPressed: () => context.push(AppRoutes.expenseCategories),
                 ),
               ),
             ],
@@ -148,53 +146,17 @@ class _ExpensesOverviewTabState extends ConsumerState<ExpensesOverviewTab> {
                 ),
               );
             },
-            data: (summary) => _SummaryHeroCard(
-              summary: summary,
-              trendCount: trends.length,
-            ),
+            data: (summary) => _SummaryHeroCard(summary: summary),
           ),
+          if (origin?.subtleNote != null) ...[
+            const SizedBox(height: 10),
+            Text(
+              origin!.subtleNote!,
+              key: const Key('expense_seed_note'),
+              style: theme.textTheme.bodySmall?.copyWith(fontSize: 11.5),
+            ),
+          ],
           const SizedBox(height: 18),
-          summaryAsync.whenOrNull(
-                data: (summary) {
-                  if (summary.byCategory.isEmpty) return null;
-                  final topCategories = summary.byCategory.take(5).toList();
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 18),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            const SectionMicroLabel('Kategori terbesar bulan ini'),
-                            if (summary.byCategory.length > 5)
-                              Text(
-                                'Top 5 dari ${summary.byCategory.length}',
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  fontSize: 11,
-                                ),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        for (final cat in topCategories)
-                          _CategoryBarRow(
-                            item: cat,
-                            grandTotal: summary.totalAll,
-                            selected: activeFilterCategory == cat.categoryId,
-                            onTap: () => setState(() {
-                              _selectedCategoryId =
-                                  _selectedCategoryId == cat.categoryId
-                                      ? null
-                                      : cat.categoryId;
-                            }),
-                          ),
-                      ],
-                    ),
-                  );
-                },
-              ) ??
-              const SizedBox.shrink(),
           const SectionMicroLabel('Daftar transaksi'),
           const SizedBox(height: 8),
           TextField(
@@ -202,7 +164,7 @@ class _ExpensesOverviewTabState extends ConsumerState<ExpensesOverviewTab> {
             controller: _searchController,
             onChanged: (_) => setState(() {}),
             decoration: InputDecoration(
-              hintText: 'Cari nama transaksi, kategori, atau bukti...',
+              hintText: 'Cari pengeluaran atau kategori...',
               prefixIcon: const Icon(Icons.search, size: 19),
               suffixIcon: _searchController.text.isNotEmpty
                   ? IconButton(
@@ -287,10 +249,10 @@ class _ExpensesOverviewTabState extends ConsumerState<ExpensesOverviewTab> {
                   icon: Icons.receipt_long_outlined,
                   title: 'Belum ada pengeluaran bulan ini',
                   description:
-                      'Catat pengeluaran seperti gaji barista, listrik PLN, air, '
-                      'sewa, atau terapkan pos rutin bulanan.',
-                  actionLabel: 'Catat Pengeluaran Pertama',
-                  onAction: () => context.push(AppRoutes.expenseCreate),
+                      'Catat pengeluaran baru atau salin biaya bulan lalu sebagai '
+                      'nilai awal yang bisa Anda sesuaikan.',
+                  actionLabel: 'Salin Biaya Bulan Lalu',
+                  onAction: () => context.push(AppRoutes.expenseCopyPrevious),
                 );
               }
 
@@ -334,7 +296,7 @@ class _ExpensesOverviewTabState extends ConsumerState<ExpensesOverviewTab> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        'Menampilkan ${filtered.length} dari ${records.length} transaksi',
+                        '${filtered.length} dari ${records.length} transaksi',
                         style: theme.textTheme.bodySmall,
                       ),
                       Text(
@@ -367,19 +329,18 @@ class _ExpensesOverviewTabState extends ConsumerState<ExpensesOverviewTab> {
 }
 
 class _SummaryHeroCard extends StatelessWidget {
-  const _SummaryHeroCard({
-    required this.summary,
-    required this.trendCount,
-  });
+  const _SummaryHeroCard({required this.summary});
 
   final ExpensePeriodSummary summary;
-  final int trendCount;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final deltaPct = summary.deltaPercentVsPrevious;
-    final hasPrev = summary.previousPeriodTotal > Decimal.zero;
+    final hasPrev =
+        summary.previousPeriodTotal > Decimal.zero && summary.totalAll > Decimal.zero;
+    final otherTotal =
+        summary.periodExpenseTotal + summary.unexpectedExpenseTotal;
 
     return BracketCard(
       key: const Key('expense_summary_card'),
@@ -417,59 +378,41 @@ class _SummaryHeroCard extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             '${summary.transactionCount} transaksi · Kas: ${CurrencyFormatter.formatRupiah(summary.totalCash)}'
-            '${summary.totalNonCash > Decimal.zero ? ' · Non-kas: ${CurrencyFormatter.formatRupiah(summary.totalNonCash)}' : ''}',
+            '${summary.totalNonCash > Decimal.zero ? ' · Penyusutan: ${CurrencyFormatter.formatRupiah(summary.totalNonCash)}' : ''}',
             style: theme.textTheme.bodySmall,
           ),
-          const SizedBox(height: 14),
-          const Divider(height: 1),
           const SizedBox(height: 12),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final tileWidth = (constraints.maxWidth - 10) / 2;
-              return Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                children: [
-                  _MiniMetricTile(
-                    width: tileWidth,
-                    label: 'Masuk ABC / HPP',
-                    value: CurrencyFormatter.formatRupiah(
-                      summary.abcEligibleTotal,
-                    ),
-                    accent: true,
+          const Divider(height: 1),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: _MiniMetricTile(
+                  label: 'Operasional HPP',
+                  value: CurrencyFormatter.formatRupiah(
+                    summary.abcEligibleTotal,
                   ),
-                  _MiniMetricTile(
-                    width: tileWidth,
-                    label: 'Bahan Baku (Nota)',
-                    value: CurrencyFormatter.formatRupiah(
-                      summary.directMaterialTotal,
-                    ),
+                  accent: true,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _MiniMetricTile(
+                  label: 'Belanja Bahan',
+                  value: CurrencyFormatter.formatRupiah(
+                    summary.directMaterialTotal,
                   ),
-                  _MiniMetricTile(
-                    width: tileWidth,
-                    label: 'Operasional Non-HPP',
-                    value: CurrencyFormatter.formatRupiah(
-                      summary.periodExpenseTotal,
-                    ),
-                  ),
-                  _MiniMetricTile(
-                    width: tileWidth,
-                    label: 'Tak Terduga',
-                    value: CurrencyFormatter.formatRupiah(
-                      summary.unexpectedExpenseTotal,
-                    ),
-                  ),
-                ],
-              );
-            },
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _MiniMetricTile(
+                  label: 'Lainnya',
+                  value: CurrencyFormatter.formatRupiah(otherTotal),
+                ),
+              ),
+            ],
           ),
-          if (trendCount >= 2) ...[
-            const SizedBox(height: 10),
-            Text(
-              'Perbandingan tren $trendCount bulan tersedia di tab Laporan → Pengeluaran.',
-              style: theme.textTheme.bodySmall?.copyWith(fontSize: 11.5),
-            ),
-          ],
         ],
       ),
     );
@@ -478,13 +421,11 @@ class _SummaryHeroCard extends StatelessWidget {
 
 class _MiniMetricTile extends StatelessWidget {
   const _MiniMetricTile({
-    required this.width,
     required this.label,
     required this.value,
     this.accent = false,
   });
 
-  final double width;
   final String label;
   final String value;
   final bool accent;
@@ -492,112 +433,37 @@ class _MiniMetricTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return SizedBox(
-      width: width,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(6),
-          border: Border.all(
-            color: accent
-                ? AppColors.accent.withValues(alpha: 0.35)
-                : AppColors.line,
-          ),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodySmall?.copyWith(fontSize: 11),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              value,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontSize: 13.5,
-                color: accent ? AppColors.accent : AppColors.ink,
-              ),
-            ),
-          ],
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(
+          color: accent
+              ? AppColors.accent.withValues(alpha: 0.35)
+              : AppColors.line,
         ),
       ),
-    );
-  }
-}
-
-class _CategoryBarRow extends StatelessWidget {
-  const _CategoryBarRow({
-    required this.item,
-    required this.grandTotal,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final CategoryExpenseBreakdown item;
-  final Decimal grandTotal;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final pct = item.sharePercentOf(grandTotal);
-    // Display-only bar fill ratio (0..1); monetary figures stay exact Decimal.
-    final ratio = grandTotal > Decimal.zero
-        ? (item.totalAmount.toDouble() / grandTotal.toDouble()).clamp(0.0, 1.0)
-        : 0.0;
-
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(6),
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 6),
-        decoration: BoxDecoration(
-          color: selected ? AppColors.surface : Colors.transparent,
-          borderRadius: BorderRadius.circular(6),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    item.categoryName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: AppColors.ink,
-                      fontWeight:
-                          selected ? FontWeight.w600 : FontWeight.w500,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  '${CurrencyFormatter.formatRupiah(item.totalAmount)} (${CurrencyFormatter.formatDecimal(pct, maxFractionDigits: 1)}%)',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: AppColors.ink,
-                    fontSize: 11.5,
-                  ),
-                ),
-              ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodySmall?.copyWith(fontSize: 10),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontSize: 12,
+              color: accent ? AppColors.accent : AppColors.ink,
             ),
-            const SizedBox(height: 4),
-            EditorialProgressBar(
-              progress: ratio,
-              color: item.classification.isAbcEligible
-                  ? AppColors.accent
-                  : AppColors.ink,
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -653,27 +519,6 @@ class _ExpenseListRow extends StatelessWidget {
   final bool showDivider;
   final VoidCallback onTap;
 
-  StatusBadge _classificationBadge() {
-    return switch (record.classification) {
-      ExpenseClassification.abcLabor =>
-        StatusBadge.labor(label: 'Tenaga Kerja ABC'),
-      ExpenseClassification.abcOverhead =>
-        StatusBadge.overhead(label: 'Overhead ABC'),
-      ExpenseClassification.directMaterial => const StatusBadge(
-          label: 'Bahan Baku',
-          foregroundColor: AppColors.ink,
-          backgroundColor: AppColors.surface,
-          borderColor: AppColors.line,
-        ),
-      ExpenseClassification.periodExpense => StatusBadge.inactive(
-          label: 'Non-HPP',
-        ),
-      ExpenseClassification.unexpectedExpense => StatusBadge.missing(
-          label: 'Tak Terduga',
-        ),
-    };
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -687,19 +532,32 @@ class _ExpenseListRow extends StatelessWidget {
               ? const Border(bottom: BorderSide(color: AppColors.line))
               : null,
         ),
-        child: Column(
+        child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Text(
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
                     record.name,
                     style: theme.textTheme.titleMedium?.copyWith(fontSize: 14.5),
                   ),
-                ),
-                const SizedBox(width: 10),
+                  const SizedBox(height: 3),
+                  Text(
+                    '${formatDateIndonesian(record.transactionDate)} · '
+                    '${record.categoryName ?? record.classification.shortLabel}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(fontSize: 11.5),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 10),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
                 Text(
                   CurrencyFormatter.formatRupiah(record.amount),
                   style: theme.textTheme.titleMedium?.copyWith(
@@ -709,48 +567,11 @@ class _ExpenseListRow extends StatelessWidget {
                         : AppColors.ink,
                   ),
                 ),
-              ],
-            ),
-            const SizedBox(height: 4),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    '${formatDateIndonesian(record.transactionDate)} · '
-                    '${record.categoryName ?? 'Kategori'} · '
-                    '${record.paymentMethod.label}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall?.copyWith(fontSize: 11.5),
-                  ),
+                const SizedBox(height: 2),
+                Text(
+                  record.isEstimate ? 'Perkiraan' : record.classification.shortLabel,
+                  style: theme.textTheme.bodySmall?.copyWith(fontSize: 10.5),
                 ),
-                if (record.hasReceipt) ...[
-                  const SizedBox(width: 6),
-                  const Icon(
-                    Icons.attachment_outlined,
-                    size: 14,
-                    color: AppColors.muted,
-                  ),
-                ],
-              ],
-            ),
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 6,
-              runSpacing: 4,
-              children: [
-                _classificationBadge(),
-                record.isEstimate
-                    ? StatusBadge.estimate()
-                    : StatusBadge.actual(),
-                if (record.allocationMode == ExpenseAllocationMode.individual &&
-                    record.classification.isAbcEligible)
-                  const StatusBadge(
-                    label: 'Alokasi Khusus',
-                    foregroundColor: AppColors.accent,
-                    backgroundColor: AppColors.background,
-                    borderColor: AppColors.accent,
-                  ),
               ],
             ),
           ],

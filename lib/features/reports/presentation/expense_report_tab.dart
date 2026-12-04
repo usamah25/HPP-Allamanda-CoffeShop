@@ -16,8 +16,11 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// Tab 5 sub-section: Operational Expense Analytics, 3-tier Expense→ABC Reconciliation,
-/// monthly trends, multi-period HPP comparison, and PDF/Excel export.
+/// Clean, jargon-free Monthly Expense Report inside Tab 5 (`Laporan` → `Pengeluaran`).
+///
+/// Displays monthly totals, MoM comparison, category breakdown, trend chart,
+/// menu HPP comparison across months, subtle data-origin note (when applicable),
+/// and PDF/Excel export.
 class ExpenseReportTab extends ConsumerWidget {
   const ExpenseReportTab({super.key});
 
@@ -25,7 +28,7 @@ class ExpenseReportTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final period = ref.watch(selectedPeriodProvider);
     final summaryAsync = ref.watch(expenseSummaryProvider);
-    final reconAsync = ref.watch(fullCostReconciliationProvider);
+    final origin = ref.watch(periodDataOriginProvider).asData?.value;
     final allExpenses =
         ref.watch(allExpensesProvider).asData?.value ?? const [];
     final allHistory =
@@ -40,13 +43,29 @@ class ExpenseReportTab extends ConsumerWidget {
       color: AppColors.accent,
       onRefresh: () async {
         ref.invalidate(expenseSummaryProvider);
-        ref.invalidate(fullCostReconciliationProvider);
+        ref.invalidate(periodDataOriginProvider);
         ref.invalidate(allExpensesProvider);
       },
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 14, 20, 32),
         children: [
           const PeriodSelectorBar(),
+          if (origin?.subtleNote != null) ...[
+            const SizedBox(height: 10),
+            Container(
+              key: const Key('report_seed_origin_note'),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: AppColors.line),
+              ),
+              child: Text(
+                'Catatan: ${origin!.subtleNote!}',
+                style: theme.textTheme.bodySmall?.copyWith(fontSize: 11.5),
+              ),
+            ),
+          ],
           const SizedBox(height: 14),
           summaryAsync.when(
             loading: () =>
@@ -58,7 +77,7 @@ class ExpenseReportTab extends ConsumerWidget {
                 actionHint: f.actionHint,
                 onRetry: () {
                   ref.invalidate(expenseSummaryProvider);
-                  ref.invalidate(fullCostReconciliationProvider);
+                  ref.invalidate(periodDataOriginProvider);
                 },
               );
             },
@@ -68,10 +87,10 @@ class ExpenseReportTab extends ConsumerWidget {
                   children: [
                     const AppEmptyView(
                       icon: Icons.receipt_long_outlined,
-                      title: 'Belum ada pengeluaran pada periode ini',
+                      title: 'Belum ada pengeluaran pada bulan ini',
                       description:
-                          'Catat transaksi pengeluaran di tab Biaya → Pengeluaran '
-                          'untuk melihat ringkasan kategori, perbandingan bulan, dan rekonsiliasi 3-lapis.',
+                          'Catat transaksi atau salin biaya bulan lalu melalui tab Biaya '
+                          'untuk melihat ringkasan dan perbandingan antarbulan.',
                     ),
                     const SizedBox(height: 16),
                     PeriodExportCard(
@@ -84,7 +103,6 @@ class ExpenseReportTab extends ConsumerWidget {
 
               final deltaPct = summary.deltaPercentVsPrevious;
               final hasPrev = summary.previousPeriodTotal > Decimal.zero;
-              final fullRecon = reconAsync.asData?.value;
 
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -127,98 +145,77 @@ class ExpenseReportTab extends ConsumerWidget {
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          '${summary.transactionCount} transaksi '
-                          '(${summary.actualCount} aktual, ${summary.estimateCount} estimasi)',
+                          '${summary.transactionCount} transaksi · '
+                          'Kas keluar ${CurrencyFormatter.formatRupiah(summary.totalCash)}'
+                          '${summary.totalNonCash > Decimal.zero ? ' · Penyusutan ${CurrencyFormatter.formatRupiah(summary.totalNonCash)}' : ''}',
                           style: theme.textTheme.bodySmall,
                         ),
                         if (hasPrev) ...[
                           const SizedBox(height: 4),
                           Text(
-                            'Bulan sebelumnya (${formatPeriodShortIndonesian(summary.previousPeriod)}): '
-                            '${CurrencyFormatter.formatRupiah(summary.previousPeriodTotal)} '
-                            '(${summary.deltaVsPrevious >= Decimal.zero ? '+' : ''}${CurrencyFormatter.formatRupiah(summary.deltaVsPrevious)})',
+                            'Dibanding ${formatPeriodShortIndonesian(summary.previousPeriod)} '
+                            '(${CurrencyFormatter.formatRupiah(summary.previousPeriodTotal)}): '
+                            '${summary.deltaVsPrevious >= Decimal.zero ? '+' : ''}${CurrencyFormatter.formatRupiah(summary.deltaVsPrevious)}',
                             style: theme.textTheme.bodySmall,
                           ),
                         ],
                         const SizedBox(height: 12),
                         const Divider(height: 1),
                         KeyValueLine(
-                          label: 'Kas keluar (Tunai / Transfer / QRIS / Kartu)',
-                          value: CurrencyFormatter.formatRupiah(summary.totalCash),
-                        ),
-                        KeyValueLine(
-                          label: 'Non-kas (Penyusutan peralatan)',
-                          value:
-                              CurrencyFormatter.formatRupiah(summary.totalNonCash),
-                        ),
-                        KeyValueLine(
-                          label: 'Biaya langsung (Pembelian bahan baku)',
+                          label: 'Belanja bahan baku & kemasan',
                           value: CurrencyFormatter.formatRupiah(
                             summary.directMaterialTotal,
                           ),
+                          trailingDetail: _pctText(
+                            summary.directMaterialTotal,
+                            summary.totalAll,
+                          ),
                         ),
                         KeyValueLine(
-                          label: 'Biaya tidak langsung (ABC + Non-HPP + Tak terduga)',
+                          label: 'Gaji & tenaga kerja (masuk HPP)',
                           value: CurrencyFormatter.formatRupiah(
-                            summary.indirectTotal,
+                            summary.abcLaborTotal,
+                          ),
+                          valueColor: AppColors.accent,
+                          trailingDetail: _pctText(
+                            summary.abcLaborTotal,
+                            summary.totalAll,
+                          ),
+                        ),
+                        KeyValueLine(
+                          label: 'Operasional produksi (masuk HPP)',
+                          value: CurrencyFormatter.formatRupiah(
+                            summary.abcOverheadTotal,
+                          ),
+                          valueColor: AppColors.accent,
+                          trailingDetail: _pctText(
+                            summary.abcOverheadTotal,
+                            summary.totalAll,
+                          ),
+                        ),
+                        KeyValueLine(
+                          label: 'Biaya usaha lainnya (non-HPP)',
+                          value: CurrencyFormatter.formatRupiah(
+                            summary.periodExpenseTotal,
+                          ),
+                          trailingDetail: _pctText(
+                            summary.periodExpenseTotal,
+                            summary.totalAll,
+                          ),
+                        ),
+                        KeyValueLine(
+                          label: 'Biaya tak terduga',
+                          value: CurrencyFormatter.formatRupiah(
+                            summary.unexpectedExpenseTotal,
+                          ),
+                          trailingDetail: _pctText(
+                            summary.unexpectedExpenseTotal,
+                            summary.totalAll,
                           ),
                           showDivider: false,
                         ),
                       ],
                     ),
-                  ),
-                  const SizedBox(height: 22),
-                  const SectionMicroLabel(
-                    'Komposisi 5 klasifikasi pengeluaran',
-                  ),
-                  const SizedBox(height: 10),
-                  _ClassificationBarChart(summary: summary),
-                  const SizedBox(height: 10),
-                  KeyValueLine(
-                    label: 'Bahan baku & kemasan resep (non-ABC)',
-                    value: CurrencyFormatter.formatRupiah(
-                      summary.directMaterialTotal,
-                    ),
-                    trailingDetail: _pctText(
-                      summary.directMaterialTotal,
-                      summary.totalAll,
-                    ),
-                  ),
-                  KeyValueLine(
-                    label: 'Tenaga kerja produksi (ABC)',
-                    value:
-                        CurrencyFormatter.formatRupiah(summary.abcLaborTotal),
-                    valueColor: AppColors.accent,
-                    trailingDetail:
-                        _pctText(summary.abcLaborTotal, summary.totalAll),
-                  ),
-                  KeyValueLine(
-                    label: 'Overhead produksi (ABC)',
-                    value: CurrencyFormatter.formatRupiah(
-                      summary.abcOverheadTotal,
-                    ),
-                    valueColor: AppColors.accent,
-                    trailingDetail:
-                        _pctText(summary.abcOverheadTotal, summary.totalAll),
-                  ),
-                  KeyValueLine(
-                    label: 'Operasional non-HPP (periode)',
-                    value: CurrencyFormatter.formatRupiah(
-                      summary.periodExpenseTotal,
-                    ),
-                    trailingDetail:
-                        _pctText(summary.periodExpenseTotal, summary.totalAll),
-                  ),
-                  KeyValueLine(
-                    label: 'Pengeluaran tak terduga',
-                    value: CurrencyFormatter.formatRupiah(
-                      summary.unexpectedExpenseTotal,
-                    ),
-                    trailingDetail: _pctText(
-                      summary.unexpectedExpenseTotal,
-                      summary.totalAll,
-                    ),
-                    showDivider: false,
                   ),
                   const SizedBox(height: 22),
                   SectionMicroLabel(
@@ -231,13 +228,9 @@ class ExpenseReportTab extends ConsumerWidget {
                       grandTotal: summary.totalAll,
                     ),
                   const SizedBox(height: 22),
-                  const SectionMicroLabel('Tren pengeluaran antar bulan'),
+                  const SectionMicroLabel('Perbandingan biaya antarbulan'),
                   const SizedBox(height: 8),
                   _MonthlyTrendSection(trends: trends),
-                  if (fullRecon != null) ...[
-                    const SizedBox(height: 22),
-                    _ThreeTierReconciliationCard(recon: fullRecon),
-                  ],
                   if (_hasMultiMonthSnapshots(allHistory)) ...[
                     const SizedBox(height: 22),
                     _HppPeriodComparisonSection(allHistory: allHistory),
@@ -266,92 +259,6 @@ class ExpenseReportTab extends ConsumerWidget {
   static bool _hasMultiMonthSnapshots(List<CalculationRecord> records) {
     final periods = records.map((r) => normalizePeriod(r.period)).toSet();
     return periods.length >= 2;
-  }
-}
-
-class _ClassificationBarChart extends StatelessWidget {
-  const _ClassificationBarChart({required this.summary});
-
-  final ExpensePeriodSummary summary;
-
-  @override
-  Widget build(BuildContext context) {
-    final items = <(String, Decimal, Color)>[
-      ('Bahan', summary.directMaterialTotal, AppColors.ink),
-      ('TK ABC', summary.abcLaborTotal, AppColors.accent),
-      ('OVH ABC', summary.abcOverheadTotal, const Color(0xFFFF9859)),
-      ('Non-HPP', summary.periodExpenseTotal, AppColors.muted),
-      ('Darurat', summary.unexpectedExpenseTotal, AppColors.danger),
-    ];
-    final maxVal = items.fold<double>(
-      0,
-      (m, e) => e.$2.toDouble() > m ? e.$2.toDouble() : m,
-    );
-    if (maxVal <= 0) return const SizedBox.shrink();
-
-    return Container(
-      height: 170,
-      padding: const EdgeInsets.fromLTRB(12, 16, 12, 8),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        border: Border.all(color: AppColors.line),
-      ),
-      child: BarChart(
-        BarChartData(
-          maxY: maxVal * 1.15,
-          alignment: BarChartAlignment.spaceAround,
-          gridData: const FlGridData(show: false),
-          borderData: FlBorderData(show: false),
-          titlesData: FlTitlesData(
-            leftTitles:
-                const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-            rightTitles:
-                const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-            topTitles:
-                const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-            bottomTitles: AxisTitles(
-              sideTitles: SideTitles(
-                showTitles: true,
-                reservedSize: 24,
-                getTitlesWidget: (val, _) {
-                  final idx = val.toInt();
-                  if (idx < 0 || idx >= items.length) {
-                    return const SizedBox.shrink();
-                  }
-                  return Padding(
-                    padding: const EdgeInsets.only(top: 6),
-                    child: Text(
-                      items[idx].$1,
-                      style: const TextStyle(
-                        fontSize: 10.5,
-                        color: AppColors.muted,
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-          ),
-          barGroups: [
-            for (var i = 0; i < items.length; i++)
-              BarChartGroupData(
-                x: i,
-                barRods: [
-                  BarChartRodData(
-                    toY: items[i].$2.toDouble(),
-                    width: 24,
-                    color: items[i].$3,
-                    borderRadius: const BorderRadius.vertical(
-                      top: Radius.circular(4),
-                    ),
-                  ),
-                ],
-              ),
-          ],
-        ),
-      ),
-    );
   }
 }
 
@@ -426,7 +333,7 @@ class _MonthlyTrendSection extends StatelessWidget {
           border: Border.all(color: AppColors.line),
         ),
         child: Text(
-          'Catat minimal 2 bulan pengeluaran untuk melihat grafik perbandingan tren MoM.',
+          'Catat minimal 2 bulan pengeluaran untuk melihat perbandingan tren bulanan.',
           style: theme.textTheme.bodySmall,
         ),
       );
@@ -440,7 +347,7 @@ class _MonthlyTrendSection extends StatelessWidget {
     return Column(
       children: [
         Container(
-          height: 185,
+          height: 175,
           padding: const EdgeInsets.fromLTRB(16, 18, 18, 10),
           decoration: BoxDecoration(
             color: AppColors.surface,
@@ -467,7 +374,9 @@ class _MonthlyTrendSection extends StatelessWidget {
                     reservedSize: 24,
                     getTitlesWidget: (val, _) {
                       final i = val.round();
-                      if (i < 0 || i >= trends.length || (val - i).abs() > 0.01) {
+                      if (i < 0 ||
+                          i >= trends.length ||
+                          (val - i).abs() > 0.01) {
                         return const SizedBox.shrink();
                       }
                       return Padding(
@@ -517,7 +426,7 @@ class _MonthlyTrendSection extends StatelessWidget {
           children: [
             _LegendDot(color: AppColors.ink, label: 'Total Pengeluaran'),
             SizedBox(width: 14),
-            _LegendDot(color: AppColors.accent, label: 'Pool ABC (HPP)'),
+            _LegendDot(color: AppColors.accent, label: 'Biaya Operasional HPP'),
           ],
         ),
         const SizedBox(height: 8),
@@ -527,7 +436,7 @@ class _MonthlyTrendSection extends StatelessWidget {
                 '${formatPeriodIndonesian(trends[i].period)} (${trends[i].transactionCount} tx)',
             value: CurrencyFormatter.formatRupiah(trends[i].totalAll),
             trailingDetail:
-                'ABC: ${CurrencyFormatter.formatRupiah(trends[i].abcEligibleTotal)}',
+                'HPP Ops: ${CurrencyFormatter.formatRupiah(trends[i].abcEligibleTotal)}',
             showDivider: i < trends.length - 1,
           ),
       ],
@@ -561,102 +470,6 @@ class _LegendDot extends StatelessWidget {
   }
 }
 
-class _ThreeTierReconciliationCard extends StatelessWidget {
-  const _ThreeTierReconciliationCard({required this.recon});
-
-  final FullCostReconciliation recon;
-
-  @override
-  Widget build(BuildContext context) {
-    final varPct = recon.materialVariancePercent;
-    return Container(
-      key: const Key('three_tier_recon_card'),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        border: Border.all(color: AppColors.line),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Expanded(
-                child: SectionMicroLabel('Rekonsiliasi 3-lapis (pengeluaran → ABC)'),
-              ),
-              recon.syncIdentityHolds
-                  ? StatusBadge.ready(label: 'Sinkron Rp0')
-                  : StatusBadge.missing(label: 'Ada selisih'),
-            ],
-          ),
-          const SizedBox(height: 8),
-          KeyValueLine(
-            label: '1. Total pengeluaran tercatat',
-            value: CurrencyFormatter.formatRupiah(recon.expenseSummary.totalAll),
-          ),
-          KeyValueLine(
-            label: '   Dikurangi non-ABC (bahan, periode, tak terduga)',
-            value:
-                '-${CurrencyFormatter.formatRupiah(recon.expenseSummary.nonAbcTotal)}',
-          ),
-          KeyValueLine(
-            label: '2. Porsi layak ABC (buku pengeluaran)',
-            value:
-                CurrencyFormatter.formatRupiah(recon.abcEligibleExpenseTotal),
-            valueColor: AppColors.accent,
-          ),
-          KeyValueLine(
-            label: '   Pool sumber daya tersinkron otomatis',
-            value:
-                CurrencyFormatter.formatRupiah(recon.syncedResourceCostTotal),
-          ),
-          if (recon.manualResourceCostTotal > Decimal.zero)
-            KeyValueLine(
-              label: '   Pool sumber daya input manual',
-              value:
-                  CurrencyFormatter.formatRupiah(recon.manualResourceCostTotal),
-            ),
-          KeyValueLine(
-            label: '   Selisih sinkronisasi (sync gap)',
-            value: CurrencyFormatter.formatRupiah(recon.syncGap),
-            valueColor:
-                recon.syncIdentityHolds ? AppColors.success : AppColors.danger,
-          ),
-          KeyValueLine(
-            label: '3. Total biaya terserap ke menu',
-            value: CurrencyFormatter.formatRupiah(recon.absorbedTotal),
-          ),
-          KeyValueLine(
-            label: '   Kapasitas menganggur',
-            value: CurrencyFormatter.formatRupiah(recon.unusedTotal),
-          ),
-          const SizedBox(height: 10),
-          const SectionMicroLabel('Uji silang bahan baku (indikatif)'),
-          KeyValueLine(
-            label: 'Invoice pembelian bahan baku',
-            value: CurrencyFormatter.formatRupiah(recon.directMaterialInvoices),
-          ),
-          KeyValueLine(
-            label: 'Konsumsi teoritis resep × volume',
-            value:
-                CurrencyFormatter.formatRupiah(recon.theoreticalRecipeMaterial),
-          ),
-          KeyValueLine(
-            label: 'Selisih belanja vs resep (stok/kemasan)',
-            value:
-                '${recon.materialPurchaseVariance >= Decimal.zero ? '+' : ''}${CurrencyFormatter.formatRupiah(recon.materialPurchaseVariance)}',
-            trailingDetail: varPct == null
-                ? null
-                : '${varPct >= Decimal.zero ? '+' : ''}${CurrencyFormatter.formatDecimal(varPct, maxFractionDigits: 2)}%',
-            showDivider: false,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _HppPeriodComparisonSection extends StatelessWidget {
   const _HppPeriodComparisonSection({required this.allHistory});
 
@@ -672,7 +485,6 @@ class _HppPeriodComparisonSection extends StatelessWidget {
     final older = periods[periods.length - 2];
     final newer = periods.last;
 
-    // Pick latest snapshot per product per period.
     Map<String, CalculationRecord> latestByProduct(DateTime p) {
       final map = <String, CalculationRecord>{};
       for (final r in allHistory) {
@@ -689,18 +501,21 @@ class _HppPeriodComparisonSection extends StatelessWidget {
     final oldMap = latestByProduct(older);
     final newMap = latestByProduct(newer);
     final commonIds = oldMap.keys.where(newMap.containsKey).toList()
-      ..sort((a, b) => oldMap[a]!.productName.compareTo(oldMap[b]!.productName));
+      ..sort(
+        (a, b) => oldMap[a]!.productName.compareTo(oldMap[b]!.productName),
+      );
     if (commonIds.isEmpty) return const SizedBox.shrink();
 
     final theme = Theme.of(context);
     return Column(
+      key: const Key('hpp_period_comparison_section'),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SectionMicroLabel(
-          'Perbandingan HPP (${formatPeriodShortIndonesian(older)} → ${formatPeriodShortIndonesian(newer)})',
+          'Perubahan HPP menu (${formatPeriodShortIndonesian(older)} → ${formatPeriodShortIndonesian(newer)})',
         ),
         const SizedBox(height: 6),
-        for (var i = 0; i < commonIds.length; i++) ...[
+        for (var i = 0; i < commonIds.length; i++)
           Builder(
             builder: (context) {
               final o = oldMap[commonIds[i]]!;
@@ -714,7 +529,7 @@ class _HppPeriodComparisonSection extends StatelessWidget {
                 label: n.productName,
                 subtitle:
                     '${CurrencyFormatter.formatRupiah(o.unitCost)} → ${CurrencyFormatter.formatRupiah(n.unitCost)} '
-                    '· Saran jual ${CurrencyFormatter.formatRupiah(n.suggestedPrice)}',
+                    '· Harga jual ${CurrencyFormatter.formatRupiah(n.suggestedPrice)}',
                 value:
                     '${diff >= Decimal.zero ? '+' : ''}${CurrencyFormatter.formatRupiah(diff)}',
                 valueColor: diff > Decimal.zero
@@ -726,10 +541,9 @@ class _HppPeriodComparisonSection extends StatelessWidget {
               );
             },
           ),
-        ],
         const SizedBox(height: 4),
         Text(
-          'Diambil dari snapshot permanen terbaru tiap menu per periode.',
+          'Membandingkan hasil HPP terbaru tiap menu pada dua bulan terakhir.',
           style: theme.textTheme.bodySmall?.copyWith(fontSize: 11),
         ),
       ],

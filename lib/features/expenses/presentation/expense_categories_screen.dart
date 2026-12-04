@@ -1,6 +1,4 @@
 import 'package:allamanda_hpp/core/errors/app_failure.dart';
-import 'package:allamanda_hpp/core/formatters/currency_formatter.dart';
-import 'package:allamanda_hpp/core/router/app_router.dart';
 import 'package:allamanda_hpp/core/theme/app_colors.dart';
 import 'package:allamanda_hpp/core/widgets/accent_title.dart';
 import 'package:allamanda_hpp/core/widgets/app_buttons.dart';
@@ -11,9 +9,11 @@ import 'package:allamanda_hpp/features/expenses/domain/expense_models.dart';
 import 'package:allamanda_hpp/features/expenses/presentation/expense_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
-/// Manage operational expense categories & link to each category's default 100% ABC split.
+/// Simple expense category manager (no technical ABC allocation jargon).
+///
+/// Any new operational category automatically receives a balanced 100% server-side
+/// default allocation behind the scenes via `ensure_default_category_allocation()`.
 class ExpenseCategoriesScreen extends ConsumerStatefulWidget {
   const ExpenseCategoriesScreen({super.key});
 
@@ -41,7 +41,7 @@ class _ExpenseCategoriesScreenState
       setState(() {
         _info = count > 0
             ? '$count kategori bawaan berhasil ditambahkan.'
-            : 'Semua 15 kategori bawaan sudah tersedia.';
+            : 'Semua kategori bawaan sudah tersedia.';
       });
     } catch (e) {
       if (!mounted) return;
@@ -65,9 +65,7 @@ class _ExpenseCategoriesScreenState
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppRadius.card),
           ),
-          title: Text(
-            existing == null ? 'Tambah Kategori' : 'Ubah Kategori',
-          ),
+          title: Text(existing == null ? 'Tambah Kategori' : 'Ubah Kategori'),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -86,7 +84,7 @@ class _ExpenseCategoriesScreenState
                   initialValue: cls,
                   isExpanded: true,
                   decoration: const InputDecoration(
-                    labelText: 'Klasifikasi default',
+                    labelText: 'Pengelompokan biaya',
                   ),
                   items: [
                     for (final c in ExpenseClassification.values)
@@ -108,7 +106,7 @@ class _ExpenseCategoriesScreenState
                   maxLines: 2,
                   decoration: const InputDecoration(
                     labelText: 'Keterangan (opsional)',
-                    hintText: 'Contoh transaksi dalam kategori ini',
+                    hintText: 'Contoh pengeluaran dalam kategori ini',
                   ),
                 ),
               ],
@@ -196,33 +194,20 @@ class _ExpenseCategoriesScreenState
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
           children: [
-            const AccentTitle(prefix: 'Kategori ', accentWord: 'Pengeluaran'),
+            const AccentTitle(prefix: 'Kategori ', accentWord: 'Biaya'),
             const SizedBox(height: 4),
             Text(
-              'Atur kategori dan template alokasi default 100% ke aktivitas ABC. '
-              'Kategori yang sudah dipakai transaksi dapat diarsipkan agar riwayat tetap aman.',
+              'Kelompokkan pengeluaran usaha agar pencatatan cepat dan laporan rapi. '
+              'Kategori lama dapat diarsipkan tanpa menghapus riwayat.',
               style: theme.textTheme.bodySmall,
             ),
             const SizedBox(height: 14),
-            Row(
-              children: [
-                Expanded(
-                  child: PrimaryButton(
-                    key: const Key('expense_cat_add_btn'),
-                    label: 'Tambah Kategori',
-                    icon: Icons.add,
-                    isLoading: _isBusy,
-                    onPressed: _isBusy ? null : () => _openEditor(),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                SecondaryButton(
-                  key: const Key('expense_cat_seed_btn'),
-                  label: '15 Bawaan',
-                  expand: false,
-                  onPressed: _isBusy ? null : _seedDefaults,
-                ),
-              ],
+            PrimaryButton(
+              key: const Key('expense_cat_add_btn'),
+              label: 'Tambah Kategori',
+              icon: Icons.add,
+              isLoading: _isBusy,
+              onPressed: _isBusy ? null : () => _openEditor(),
             ),
             if (_error != null) ...[
               const SizedBox(height: 12),
@@ -266,7 +251,7 @@ class _ExpenseCategoriesScreenState
                     description:
                         'Muat 15 kategori bawaan kedai kopi (gaji, listrik, air, '
                         'internet, gas, sewa, perawatan, bahan baku, dll).',
-                    actionLabel: 'Buat 15 Kategori Bawaan',
+                    actionLabel: 'Muat Kategori Bawaan',
                     onAction: _seedDefaults,
                   );
                 }
@@ -274,16 +259,90 @@ class _ExpenseCategoriesScreenState
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    SectionMicroLabel('${categories.length} kategori terdaftar'),
+                    SectionMicroLabel('${categories.length} kategori'),
                     const SizedBox(height: 4),
                     for (var i = 0; i < categories.length; i++)
-                      _CategoryTile(
-                        category: categories[i],
-                        showDivider: i < categories.length - 1,
-                        onEdit: () => _openEditor(categories[i]),
-                        onToggleActive: () => _toggleActive(categories[i]),
-                        onAllocateDefault: () => context.push(
-                          AppRoutes.expenseCategoryDefaultAlloc(categories[i].id),
+                      Container(
+                        padding: const EdgeInsets.symmetric(vertical: 11),
+                        decoration: BoxDecoration(
+                          border: i < categories.length - 1
+                              ? const Border(
+                                  bottom: BorderSide(color: AppColors.line),
+                                )
+                              : null,
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    categories[i].name,
+                                    style:
+                                        theme.textTheme.titleMedium?.copyWith(
+                                      color: categories[i].isActive
+                                          ? AppColors.ink
+                                          : AppColors.muted,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Wrap(
+                                    spacing: 6,
+                                    runSpacing: 4,
+                                    children: [
+                                      categories[i]
+                                              .defaultClassification
+                                              .isAbcEligible
+                                          ? StatusBadge.overhead(
+                                              label:
+                                                  '${categories[i].defaultClassification.shortLabel} · HPP',
+                                            )
+                                          : StatusBadge.inactive(
+                                              label: categories[i]
+                                                  .defaultClassification
+                                                  .shortLabel,
+                                            ),
+                                      if (!categories[i].isActive)
+                                        StatusBadge.inactive(label: 'Arsip'),
+                                    ],
+                                  ),
+                                  if (categories[i].description != null &&
+                                      categories[i]
+                                          .description!
+                                          .trim()
+                                          .isNotEmpty) ...[
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      categories[i].description!,
+                                      style: theme.textTheme.bodySmall,
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                            IconButton(
+                              key: Key('cat_edit_${categories[i].id}'),
+                              tooltip: 'Ubah kategori',
+                              onPressed: () => _openEditor(categories[i]),
+                              icon: const Icon(Icons.edit_outlined, size: 18),
+                            ),
+                            IconButton(
+                              key: Key('cat_toggle_${categories[i].id}'),
+                              tooltip: categories[i].isActive
+                                  ? 'Arsipkan'
+                                  : 'Aktifkan kembali',
+                              onPressed: () => _toggleActive(categories[i]),
+                              icon: Icon(
+                                categories[i].isActive
+                                    ? Icons.archive_outlined
+                                    : Icons.unarchive_outlined,
+                                size: 18,
+                                color: AppColors.muted,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                   ],
@@ -292,116 +351,6 @@ class _ExpenseCategoriesScreenState
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _CategoryTile extends StatelessWidget {
-  const _CategoryTile({
-    required this.category,
-    required this.showDivider,
-    required this.onEdit,
-    required this.onToggleActive,
-    required this.onAllocateDefault,
-  });
-
-  final ExpenseCategory category;
-  final bool showDivider;
-  final VoidCallback onEdit;
-  final VoidCallback onToggleActive;
-  final VoidCallback onAllocateDefault;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      decoration: BoxDecoration(
-        border: showDivider
-            ? const Border(bottom: BorderSide(color: AppColors.line))
-            : null,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  category.name,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    color: category.isActive ? AppColors.ink : AppColors.muted,
-                  ),
-                ),
-              ),
-              IconButton(
-                key: Key('cat_edit_${category.id}'),
-                tooltip: 'Ubah kategori',
-                onPressed: onEdit,
-                icon: const Icon(Icons.edit_outlined, size: 18),
-              ),
-              IconButton(
-                key: Key('cat_toggle_${category.id}'),
-                tooltip: category.isActive ? 'Arsipkan' : 'Aktifkan kembali',
-                onPressed: onToggleActive,
-                icon: Icon(
-                  category.isActive
-                      ? Icons.archive_outlined
-                      : Icons.unarchive_outlined,
-                  size: 18,
-                  color: AppColors.muted,
-                ),
-              ),
-            ],
-          ),
-          Wrap(
-            spacing: 6,
-            runSpacing: 4,
-            children: [
-              category.defaultClassification.isAbcEligible
-                  ? StatusBadge.overhead(
-                      label: category.defaultClassification.shortLabel,
-                    )
-                  : StatusBadge.inactive(
-                      label: category.defaultClassification.shortLabel,
-                    ),
-              if (!category.isActive) StatusBadge.inactive(label: 'Arsip'),
-              if (category.defaultClassification.isAbcEligible)
-                category.hasValidDefaultAllocation
-                    ? StatusBadge.ready(label: 'Default 100%')
-                    : StatusBadge.estimate(label: 'Belum ada default ABC'),
-            ],
-          ),
-          if (category.description != null &&
-              category.description!.trim().isNotEmpty) ...[
-            const SizedBox(height: 5),
-            Text(category.description!, style: theme.textTheme.bodySmall),
-          ],
-          if (category.defaultAllocations.isNotEmpty) ...[
-            const SizedBox(height: 5),
-            Text(
-              category.defaultAllocations
-                  .map(
-                    (a) =>
-                        '${a.activityName ?? a.activityId}: ${CurrencyFormatter.formatDecimal(a.sharePct)}%',
-                  )
-                  .join(' · '),
-              style: theme.textTheme.bodySmall?.copyWith(fontSize: 11.5),
-            ),
-          ],
-          if (category.defaultClassification.isAbcEligible &&
-              category.isActive) ...[
-            const SizedBox(height: 8),
-            SecondaryButton(
-              key: Key('cat_alloc_${category.id}'),
-              label: category.hasValidDefaultAllocation
-                  ? 'Ubah Alokasi Default 100%'
-                  : 'Atur Alokasi Default 100%',
-              onPressed: onAllocateDefault,
-            ),
-          ],
-        ],
       ),
     );
   }

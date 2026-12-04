@@ -51,11 +51,11 @@ abstract final class ExcelReportBuilder {
       summary.appendRow([TextCellValue('Total Pengeluaran Periode (Rp)'), _numCell(expenseSummary.totalAll)]);
       summary.appendRow([TextCellValue('Pengeluaran Kas (Rp)'), _numCell(expenseSummary.totalCash)]);
       summary.appendRow([TextCellValue('Pengeluaran Non-Kas (Rp)'), _numCell(expenseSummary.totalNonCash)]);
-      summary.appendRow([TextCellValue('Bahan Baku / Nota (Rp)'), _numCell(expenseSummary.directMaterialTotal)]);
-      summary.appendRow([TextCellValue('Tenaga Kerja ABC (Rp)'), _numCell(expenseSummary.abcLaborTotal)]);
-      summary.appendRow([TextCellValue('Overhead ABC (Rp)'), _numCell(expenseSummary.abcOverheadTotal)]);
-      summary.appendRow([TextCellValue('Biaya Non-HPP / Periode (Rp)'), _numCell(expenseSummary.periodExpenseTotal)]);
-      summary.appendRow([TextCellValue('Pengeluaran Tak Terduga (Rp)'), _numCell(expenseSummary.unexpectedExpenseTotal)]);
+      summary.appendRow([TextCellValue('Belanja Bahan Baku & Kemasan (Rp)'), _numCell(expenseSummary.directMaterialTotal)]);
+      summary.appendRow([TextCellValue('Gaji & Tenaga Kerja HPP (Rp)'), _numCell(expenseSummary.abcLaborTotal)]);
+      summary.appendRow([TextCellValue('Operasional Produksi HPP (Rp)'), _numCell(expenseSummary.abcOverheadTotal)]);
+      summary.appendRow([TextCellValue('Biaya Usaha Non-HPP (Rp)'), _numCell(expenseSummary.periodExpenseTotal)]);
+      summary.appendRow([TextCellValue('Biaya Tak Terduga (Rp)'), _numCell(expenseSummary.unexpectedExpenseTotal)]);
     }
     if (fullReconciliation != null) {
       summary.appendRow([TextCellValue('Selisih Sinkronisasi ABC (Rp)'), _numCell(fullReconciliation.syncGap)]);
@@ -141,16 +141,15 @@ abstract final class ExcelReportBuilder {
       final expSheet = excel['Pengeluaran'];
       expSheet.appendRow([
         TextCellValue('Tanggal'),
-        TextCellValue('Periode'),
-        TextCellValue('Nama Transaksi'),
+        TextCellValue('Bulan'),
+        TextCellValue('Keterangan'),
         TextCellValue('Kategori'),
-        TextCellValue('Klasifikasi'),
-        TextCellValue('Masuk ABC'),
-        TextCellValue('Mode Alokasi'),
-        TextCellValue('Metode Pembayaran'),
+        TextCellValue('Kelompok Biaya'),
+        TextCellValue('Masuk HPP'),
+        TextCellValue('Cara Bayar'),
         TextCellValue('Nominal (Rp)'),
-        TextCellValue('Status Data'),
-        TextCellValue('Bukti / Sumber'),
+        TextCellValue('Status'),
+        TextCellValue('Asal Data'),
         TextCellValue('Catatan'),
       ]);
       for (final e in expenses) {
@@ -161,13 +160,10 @@ abstract final class ExcelReportBuilder {
           TextCellValue(e.categoryName ?? ''),
           TextCellValue(e.classification.label),
           TextCellValue(e.classification.isAbcEligible ? 'Ya' : 'Tidak'),
-          TextCellValue(
-            e.classification.isAbcEligible ? e.allocationMode.label : '-',
-          ),
           TextCellValue(e.paymentMethod.label),
           _numCell(e.amount),
-          TextCellValue(e.isEstimate ? 'Estimasi' : 'Aktual'),
-          TextCellValue(e.sourceNote ?? ''),
+          TextCellValue(e.isEstimate ? 'Perkiraan' : 'Aktual'),
+          TextCellValue(e.sourceType.label),
           TextCellValue(e.notes ?? ''),
         ]);
       }

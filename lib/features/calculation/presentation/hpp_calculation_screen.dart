@@ -71,7 +71,8 @@ class _HppCalculationScreenState extends ConsumerState<HppCalculationScreen> {
           const AccentTitle(prefix: 'Hasil ', accentWord: 'HPP'),
           const SizedBox(height: 4),
           Text(
-            'Pilih menu dan bulan. Angka dihitung oleh server; layar ini hanya menampilkannya.',
+            'Pilih menu dan bulan untuk melihat rincian biaya bahan, tenaga kerja, '
+            'dan operasional per produk.',
             style: theme.textTheme.bodySmall,
           ),
           const SizedBox(height: 14),

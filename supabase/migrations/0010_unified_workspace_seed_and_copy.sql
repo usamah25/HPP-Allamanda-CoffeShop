@@ -244,7 +244,7 @@ begin
     select p_workspace, lp.activity_id, p_period, lp.capacity_qty,
            true, 'Salinan kapasitas normal bulan sebelumnya'
       from latest_prior lp
-    on conflict (workspace_id, activity_id, period) do nothing
+    on conflict (activity_id, period) do nothing
     returning activity_id
   )
   select count(*) into v_inserted from ins;
@@ -373,9 +373,27 @@ begin
        and seed_key is null
   )
   update public.expenses e
-     set seed_key = n.sk
+     set seed_key = n.sk,
+         source_note = case
+           when e.source_note like '[SIMULASI DEMO]%'
+             then replace(e.source_note, '[SIMULASI DEMO] ', 'Data awal: ')
+           else e.source_note
+         end
     from numbered n
    where e.id = n.id;
+
+  -- Replace prominent '[SIMULASI DEMO]' prefix with calm initial-data wording in the main workspace.
+  update public.production_volumes
+     set source_note = replace(source_note, '[SIMULASI DEMO] ', 'Data awal: ')
+   where workspace_id = p_workspace and source_note like '[SIMULASI DEMO]%';
+
+  update public.activity_capacity
+     set source_note = replace(source_note, '[SIMULASI DEMO] ', 'Data awal: ')
+   where workspace_id = p_workspace and source_note like '[SIMULASI DEMO]%';
+
+  update public.product_activity_usage
+     set source_note = replace(source_note, '[SIMULASI DEMO] ', 'Data awal: ')
+   where workspace_id = p_workspace and source_note like '[SIMULASI DEMO]%';
 
   -- Keep this as the PRIMARY operational workspace (`is_demo = false`), protected from delete_demo_workspace.
   update public.workspaces
