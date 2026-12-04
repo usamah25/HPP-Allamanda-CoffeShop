@@ -39,6 +39,14 @@ Status: `ASUMSI` (dipakai sampai klien menjawab), `FINAL` (sudah dikonfirmasi). 
 | D-24 | Paket FASE 6 terverifikasi kompatibel dengan Dart `3.10.8` / Flutter `3.38.9` tanpa konflik transitif: `fl_chart ^1.3.2` (MIT), `pdf ^3.12.0` (Apache-2.0) + font lokal `Outfit` (SIL OFL 1.1), `printing ^5.14.3` (Apache-2.0), `excel ^4.0.6` (MIT, wajib `excel.encode()`, dilarang `excel.save()`), `share_plus ^13.3.1` (Android/IO), dan `web ^1.1.1` (Chrome Web Blob download). Ekspor mencakup Laporan Periode dan Lembar Rincian Satu Snapshot HPP | FINAL (konfirmasi pemilik proyek, P6-04 & P6-05) |
 | D-25 | Revisi snapshot diperbolehkan dalam periode yang sama tanpa menimpa snapshot lama (`P6-06`); jika hasil HPP, metode, persentase, dan harga jual identik dengan snapshot terakhir produk pada periode yang sama, UI menampilkan dialog konfirmasi sebelum menyimpan baris baru | FINAL (konfirmasi pemilik proyek, P6-06) |
 
+## Keputusan teknis FASE 7 (detail: `docs/PHASE-7-OPERATIONAL-EXPENSES-AND-DEMO-DATA.md`)
+| ID | Keputusan | Status |
+|---|---|---|
+| D-26 | **Single-entry ledger tanpa hitung ganda**: hanya pengeluaran berklasifikasi `abc_labor` dan `abc_overhead` yang disinkronkan secara atomik ke `public.resource_costs` (`source_type = 'expense_ledger'`). `direct_material` dicatat untuk laporan belanja/kas dan uji silang terhadap konsumsi resep teoritis (tidak masuk pool ABC karena resep sudah menghitung bahan). `period_expense` dan `unexpected_expense` dilaporkan terpisah di luar HPP | ASUMSI |
+| D-27 | Penulisan `public.expenses` dilakukan hanya melalui RPC server-side `save_expense` dan `delete_expense` (`SECURITY DEFINER`, RLS tabel `SELECT`-only) yang mengembalikan ulang flag transaksi `allamanda.expense_sync` setelah setiap operasi. Baris `resource_costs` dengan `source_type = 'expense_ledger'` terkunci dari `UPDATE`/`DELETE` manual oleh trigger `trg_rc_protect_expense_ledger` | FINAL (teknis) |
+| D-28 | RPC `expense_period_summary` dan `full_cost_reconciliation` menserialisasi seluruh angka `NUMERIC` sebagai **`TEXT`** (`::text`) agar Dart mem-parse secara eksak dengan `Decimal.parse` tanpa melewati `double` | FINAL (teknis) |
+| D-29 | Data demo realistis **Oktober–November 2026** (`0009_seed_demo_oct_nov_2026.sql`, auto-generated oleh `tools/gen_demo_oct_nov_2026.py`) bersifat **on-demand** pada workspace terisolasi berbendera `workspaces.is_demo = true`, semua baris kuantitatif bertanda `is_estimate = true` + `[SIMULASI DEMO]`, seluruh 17 snapshot dibuat oleh `save_calculation()`, dan penghapusan aman (`delete_demo_workspace`) dibatasi hanya untuk peran `owner` pada workspace dengan `is_demo = true` | ASUMSI |
+
 ## Pertanyaan PRD §8 (dengan asumsi sementara)
 | ID | Pertanyaan | Asumsi sementara |
 |---|---|---|
@@ -69,3 +77,9 @@ Status: `ASUMSI` (dipakai sampai klien menjawab), `FINAL` (sudah dikonfirmasi). 
 | Q-21 | Toleransi selisih yang dianggap cocok (usulan: ≤ Rp1 atau ≤ 1%)? | Kriteria penerimaan docs 09 |
 | Q-22 | Siapa yang menyetujui hasil hitung tangan (pemilik/manajer) dan kapan? | Persetujuan FX-02 |
 | Q-23 | Siapa mengumpulkan data pilot (volume harian, stopwatch) dan berapa minggu? | Kualitas data tingkat C |
+| Q-24 | Berapa porsi sewa tempat untuk area produksi (bar/dapur) vs non-produksi (area duduk/teras)? (Asumsi demo: 60% / 40%) | Memisahkan `abc_overhead` dari `period_expense` |
+| Q-25 | Apakah internet/Wi-Fi pelanggan, pemasaran, dan gaji kasir/admin murni diperlakukan sebagai biaya periode non-HPP? | Menentukan klasifikasi default kategori |
+| Q-26 | Apakah pengeluaran tak terduga/perbaikan darurat selalu dipisahkan (`unexpected_expense`) agar tidak menggeser HPP rutin? | Stabilitas rekomendasi harga jual |
+| Q-27 | Bagaimana metode dan jadwal penyusutan non-kas peralatan (mesin espresso, grinder, oven, chiller)? | Besaran `abc_overhead` non-kas bulanan |
+| Q-28 | Apakah invoice pembelian bahan baku dicatat per nota pembelian (`direct_material`) untuk backtest stok/selisih bulanan? | Akurasi uji silang belanja vs resep |
+| Q-29 | Apakah daftar 15 kategori bawaan pengeluaran dan 8 pos rutin sudah sesuai operasional nyata Allamanda Kopi Bintaro? | Kecepatan pencatatan harian |

@@ -1,6 +1,5 @@
 import 'package:allamanda_hpp/core/errors/app_failure.dart';
 import 'package:allamanda_hpp/features/auth/domain/auth_models.dart';
-import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Abstraction hiding Supabase queries and `create_workspace` RPC details.
@@ -25,6 +24,9 @@ class SupabaseWorkspaceRepository implements WorkspaceRepository {
 
   final SupabaseClient _client;
 
+  static const _selectMember =
+      'role, workspaces!inner(id, name, rounding_step, capacity_mode, is_demo, created_at)';
+
   @override
   Future<List<Workspace>> listMyWorkspaces() async {
     final userId = _client.auth.currentUser?.id;
@@ -35,9 +37,7 @@ class SupabaseWorkspaceRepository implements WorkspaceRepository {
     try {
       final rows = await _client
           .from('workspace_members')
-          .select(
-            'role, workspaces!inner(id, name, rounding_step, capacity_mode, created_at)',
-          )
+          .select(_selectMember)
           .eq('user_id', userId);
 
       return rows.map(mapMemberRow).toList(growable: false);
@@ -72,9 +72,7 @@ class SupabaseWorkspaceRepository implements WorkspaceRepository {
 
       final row = await _client
           .from('workspace_members')
-          .select(
-            'role, workspaces!inner(id, name, rounding_step, capacity_mode, created_at)',
-          )
+          .select(_selectMember)
           .eq('workspace_id', workspaceId)
           .eq('user_id', userId)
           .single();
@@ -106,9 +104,7 @@ class SupabaseWorkspaceRepository implements WorkspaceRepository {
 
       final row = await _client
           .from('workspace_members')
-          .select(
-            'role, workspaces!inner(id, name, rounding_step, capacity_mode, created_at)',
-          )
+          .select(_selectMember)
           .eq('workspace_id', workspaceId)
           .eq('user_id', userId)
           .single();
@@ -147,9 +143,7 @@ class SupabaseWorkspaceRepository implements WorkspaceRepository {
 
       final row = await _client
           .from('workspace_members')
-          .select(
-            'role, workspaces!inner(id, name, rounding_step, capacity_mode, created_at)',
-          )
+          .select(_selectMember)
           .eq('workspace_id', workspaceId)
           .eq('user_id', userId)
           .single();
@@ -160,7 +154,6 @@ class SupabaseWorkspaceRepository implements WorkspaceRepository {
     }
   }
 
-  @visibleForTesting
   static Workspace mapMemberRow(Map<String, dynamic> row) {
     final ws = row['workspaces'] as Map<String, dynamic>;
     return Workspace(
@@ -170,6 +163,7 @@ class SupabaseWorkspaceRepository implements WorkspaceRepository {
       roundingStep: (ws['rounding_step'] as num).toInt(),
       capacityMode: CapacityMode.fromDbValue(ws['capacity_mode'] as String),
       createdAt: DateTime.parse(ws['created_at'] as String),
+      isDemo: (ws['is_demo'] as bool?) ?? false,
     );
   }
 }

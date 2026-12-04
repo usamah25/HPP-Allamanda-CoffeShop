@@ -1,5 +1,6 @@
 import 'package:allamanda_hpp/core/formatters/currency_formatter.dart';
 import 'package:allamanda_hpp/core/period/period_provider.dart';
+import 'package:allamanda_hpp/features/expenses/domain/expense_models.dart';
 import 'package:allamanda_hpp/features/history/domain/calculation_history_models.dart';
 import 'package:allamanda_hpp/features/reconciliation/domain/reconciliation_models.dart';
 import 'package:decimal/decimal.dart';
@@ -94,12 +95,16 @@ abstract final class PdfReportBuilder {
   static String _num(Decimal v, {int digits = 2}) =>
       CurrencyFormatter.formatDecimal(v, maxFractionDigits: digits);
 
-  /// Builds a multi-page A4 Period Report PDF combining reconciliation and immutable snapshots.
+  /// Builds a multi-page A4 Period Report PDF combining reconciliation, immutable snapshots,
+  /// and optional operational expense summary & transaction ledger (Phase 7).
   static Future<Uint8List> buildPeriodReportPdf({
     required String workspaceName,
     required DateTime period,
     required List<CalculationRecord> snapshots,
     PeriodReconciliation? reconciliation,
+    ExpensePeriodSummary? expenseSummary,
+    List<ExpenseRecord> expenses = const [],
+    FullCostReconciliation? fullReconciliation,
     String dataStatusLabel = 'Data Aktual',
     DateTime? generatedAt,
     PdfFontBundle? fonts,
@@ -224,6 +229,88 @@ abstract final class PdfReportBuilder {
                 fontBundle: fontBundle,
               ),
             );
+          }
+
+          if ((expenseSummary != null && !expenseSummary.isEmpty) ||
+              expenses.isNotEmpty) {
+            widgets.addAll([
+              pw.SizedBox(height: 16),
+              _sectionTitle(
+                '3. Ringkasan & Daftar Pengeluaran Operasional (${expenses.length} transaksi)',
+                fontBundle,
+              ),
+              pw.SizedBox(height: 6),
+            ]);
+            if (expenseSummary != null && !expenseSummary.isEmpty) {
+              widgets.add(
+                _kvTable([
+                  ['Total pengeluaran periode', _rp(expenseSummary.totalAll)],
+                  ['Kas keluar', _rp(expenseSummary.totalCash)],
+                  ['Non-kas (penyusutan)', _rp(expenseSummary.totalNonCash)],
+                  [
+                    'Bahan baku & kemasan (non-ABC)',
+                    _rp(expenseSummary.directMaterialTotal),
+                  ],
+                  [
+                    'Tenaga kerja produksi (ABC)',
+                    _rp(expenseSummary.abcLaborTotal),
+                  ],
+                  [
+                    'Overhead produksi (ABC)',
+                    _rp(expenseSummary.abcOverheadTotal),
+                  ],
+                  [
+                    'Biaya operasional non-HPP',
+                    _rp(expenseSummary.periodExpenseTotal),
+                  ],
+                  [
+                    'Pengeluaran tak terduga',
+                    _rp(expenseSummary.unexpectedExpenseTotal),
+                  ],
+                  if (fullReconciliation != null)
+                    [
+                      'Selisih sinkronisasi ABC (sync gap)',
+                      _rp(fullReconciliation.syncGap),
+                    ],
+                  if (fullReconciliation != null)
+                    [
+                      'Konsumsi teoritis resep vs invoice',
+                      '${_rp(fullReconciliation.theoreticalRecipeMaterial)} '
+                          '(selisih ${_rp(fullReconciliation.materialPurchaseVariance)})',
+                    ],
+                ], fontBundle),
+              );
+            }
+            if (expenses.isNotEmpty) {
+              widgets.addAll([
+                pw.SizedBox(height: 10),
+                _dataTable(
+                  headers: const [
+                    'Tanggal',
+                    'Transaksi',
+                    'Kategori',
+                    'Klasifikasi',
+                    'Metode',
+                    'Status',
+                    'Nominal',
+                  ],
+                  rows: [
+                    for (final e in expenses)
+                      [
+                        formatDateIndonesian(e.transactionDate),
+                        e.name,
+                        e.categoryName ?? '-',
+                        e.classification.shortLabel,
+                        e.paymentMethod.label,
+                        e.isEstimate ? 'Estimasi' : 'Aktual',
+                        _rp(e.amount),
+                      ],
+                  ],
+                  rightAlignedColumns: const {6},
+                  fontBundle: fontBundle,
+                ),
+              ]);
+            }
           }
 
           return widgets;

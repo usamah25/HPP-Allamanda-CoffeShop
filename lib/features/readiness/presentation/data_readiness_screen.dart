@@ -312,6 +312,12 @@ class _DataReadinessScreenState extends ConsumerState<DataReadinessScreen> {
                     ? () => context.push(AppRoutes.hppCalculation())
                     : null,
               ),
+              const SizedBox(height: 8),
+              SecondaryButton(
+                key: const Key('readiness_add_expense_button'),
+                label: 'Catat Pengeluaran Operasional',
+                onPressed: () => context.push(AppRoutes.expenseCreate),
+              ),
             ],
           ),
         ),
@@ -381,6 +387,33 @@ class _DataReadinessScreenState extends ConsumerState<DataReadinessScreen> {
                   label: 'Muat Data Contoh (FX-01)',
                   isLoading: _isMutating,
                   onPressed: _confirmSeedDemo,
+                ),
+                const SizedBox(height: 8),
+                SecondaryButton(
+                  key: const Key('readiness_create_demo_oct_nov_button'),
+                  label: 'Buat Workspace Demo Okt–Nov 2026',
+                  isLoading: _isMutating,
+                  onPressed: () async {
+                    setState(() {
+                      _isMutating = true;
+                      _actionError = null;
+                      _infoMessage = null;
+                    });
+                    try {
+                      await ref
+                          .read(myWorkspacesProvider.notifier)
+                          .createDemoWorkspaceOctNov2026();
+                      ref
+                          .read(selectedPeriodProvider.notifier)
+                          .setPeriod(DateTime(2026, 11, 1));
+                    } catch (error) {
+                      if (mounted) {
+                        setState(() => _actionError = AppErrorMapper.map(error));
+                      }
+                    } finally {
+                      if (mounted) setState(() => _isMutating = false);
+                    }
+                  },
                 ),
               ],
             ),

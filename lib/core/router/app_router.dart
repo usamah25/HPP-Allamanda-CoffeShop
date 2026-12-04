@@ -7,10 +7,15 @@ import 'package:allamanda_hpp/features/auth/presentation/create_workspace_screen
 import 'package:allamanda_hpp/features/auth/presentation/login_screen.dart';
 import 'package:allamanda_hpp/features/auth/presentation/workspace_gate_screen.dart';
 import 'package:allamanda_hpp/features/calculation/presentation/hpp_calculation_screen.dart';
-import 'package:allamanda_hpp/features/costs/presentation/abc_hub_screen.dart';
 import 'package:allamanda_hpp/features/costs/presentation/resource_allocation_screen.dart';
 import 'package:allamanda_hpp/features/costs/presentation/resource_cost_form_screen.dart';
 import 'package:allamanda_hpp/features/costs/presentation/resource_costs_screen.dart';
+import 'package:allamanda_hpp/features/expenses/presentation/category_default_allocation_screen.dart';
+import 'package:allamanda_hpp/features/expenses/presentation/costs_and_expenses_hub_screen.dart';
+import 'package:allamanda_hpp/features/expenses/presentation/expense_categories_screen.dart';
+import 'package:allamanda_hpp/features/expenses/presentation/expense_detail_screen.dart';
+import 'package:allamanda_hpp/features/expenses/presentation/expense_form_screen.dart';
+import 'package:allamanda_hpp/features/expenses/presentation/recurring_expenses_screen.dart';
 import 'package:allamanda_hpp/features/history/presentation/calculation_detail_screen.dart';
 import 'package:allamanda_hpp/features/ingredients/presentation/ingredient_categories_screen.dart';
 import 'package:allamanda_hpp/features/ingredients/presentation/ingredient_detail_screen.dart';
@@ -44,6 +49,13 @@ abstract final class AppRoutes {
   static String productEdit(String id) => '/resep/menu/$id/edit';
   static String productRecipe(String id) => '/resep/menu/$id/resep';
   static const String abc = '/abc';
+  static const String expenseCreate = '/abc/pengeluaran/baru';
+  static String expenseDetail(String id) => '/abc/pengeluaran/$id';
+  static String expenseEdit(String id) => '/abc/pengeluaran/$id/edit';
+  static const String expenseCategories = '/abc/pengeluaran/kategori';
+  static String expenseCategoryDefaultAlloc(String id) =>
+      '/abc/pengeluaran/kategori/$id/alokasi';
+  static const String expenseRecurring = '/abc/pengeluaran/rutin';
   static const String activities = '/abc/aktivitas';
   static const String resourceCosts = '/abc/sumber-daya';
   static const String resourceCostCreate = '/abc/sumber-daya/baru';
@@ -246,8 +258,60 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: AppRoutes.abc,
-                builder: (context, state) => const AbcHubScreen(),
+                builder: (context, state) {
+                  final seg = state.uri.queryParameters['tab'] == 'abc'
+                      ? CostsHubSegment.abc
+                      : CostsHubSegment.expenses;
+                  return CostsAndExpensesHubScreen(
+                    initialSegment: seg,
+                    initialCategoryFilter:
+                        state.uri.queryParameters['categoryId'],
+                  );
+                },
                 routes: [
+                  GoRoute(
+                    parentNavigatorKey: rootNavigatorKey,
+                    path: 'pengeluaran/baru',
+                    builder: (context, state) => const ExpenseFormScreen(),
+                  ),
+                  GoRoute(
+                    parentNavigatorKey: rootNavigatorKey,
+                    path: 'pengeluaran/kategori',
+                    builder: (context, state) =>
+                        const ExpenseCategoriesScreen(),
+                    routes: [
+                      GoRoute(
+                        parentNavigatorKey: rootNavigatorKey,
+                        path: ':id/alokasi',
+                        builder: (context, state) =>
+                            CategoryDefaultAllocationScreen(
+                          categoryId: state.pathParameters['id']!,
+                        ),
+                      ),
+                    ],
+                  ),
+                  GoRoute(
+                    parentNavigatorKey: rootNavigatorKey,
+                    path: 'pengeluaran/rutin',
+                    builder: (context, state) =>
+                        const RecurringExpensesScreen(),
+                  ),
+                  GoRoute(
+                    parentNavigatorKey: rootNavigatorKey,
+                    path: 'pengeluaran/:id',
+                    builder: (context, state) => ExpenseDetailScreen(
+                      expenseId: state.pathParameters['id']!,
+                    ),
+                    routes: [
+                      GoRoute(
+                        parentNavigatorKey: rootNavigatorKey,
+                        path: 'edit',
+                        builder: (context, state) => ExpenseFormScreen(
+                          expenseId: state.pathParameters['id']!,
+                        ),
+                      ),
+                    ],
+                  ),
                   GoRoute(
                     parentNavigatorKey: rootNavigatorKey,
                     path: 'aktivitas',

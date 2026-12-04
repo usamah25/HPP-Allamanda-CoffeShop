@@ -18,6 +18,24 @@ class ResourceAllocation {
   final Decimal sharePct;
 }
 
+/// Source origin of a `public.resource_costs` row (migration 0007).
+enum ResourceCostSource {
+  manual('manual', 'Manual'),
+  expenseLedger('expense_ledger', 'Dari Pengeluaran');
+
+  const ResourceCostSource(this.dbValue, this.label);
+
+  final String dbValue;
+  final String label;
+
+  static ResourceCostSource fromDbValue(String? value) {
+    return ResourceCostSource.values.firstWhere(
+      (source) => source.dbValue == value,
+      orElse: () => ResourceCostSource.manual,
+    );
+  }
+}
+
 /// Immutable monthly resource cost record (`public.resource_costs`, US-403).
 @immutable
 class ResourceCost {
@@ -30,6 +48,9 @@ class ResourceCost {
     required this.isEstimate,
     this.sourceNote,
     this.allocations = const [],
+    this.sourceType = ResourceCostSource.manual,
+    this.expenseCategoryId,
+    this.sourceExpenseId,
   });
 
   final String id;
@@ -40,6 +61,11 @@ class ResourceCost {
   final bool isEstimate;
   final String? sourceNote;
   final List<ResourceAllocation> allocations;
+  final ResourceCostSource sourceType;
+  final String? expenseCategoryId;
+  final String? sourceExpenseId;
+
+  bool get isFromExpenseLedger => sourceType == ResourceCostSource.expenseLedger;
 
   Decimal get allocatedPercent =>
       allocations.fold(Decimal.zero, (sum, a) => sum + a.sharePct);

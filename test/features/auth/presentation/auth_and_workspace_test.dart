@@ -15,6 +15,7 @@ import 'package:allamanda_hpp/features/auth/presentation/auth_providers.dart';
 import 'package:allamanda_hpp/features/costs/data/cost_repository.dart';
 import 'package:allamanda_hpp/features/costs/domain/cost_models.dart';
 import 'package:allamanda_hpp/features/costs/presentation/cost_providers.dart';
+import 'package:allamanda_hpp/features/expenses/presentation/expense_providers.dart';
 import 'package:allamanda_hpp/features/ingredients/data/ingredient_repository.dart';
 import 'package:allamanda_hpp/features/ingredients/domain/ingredient_models.dart';
 import 'package:allamanda_hpp/features/ingredients/presentation/ingredient_providers.dart';
@@ -32,6 +33,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../helpers/stub_readiness_repository.dart';
+import '../../expenses/fake_expense_repository.dart';
 
 class _FakeAuthRepository implements AuthRepository {
   _FakeAuthRepository({AuthUser? initialUser, this.signInError})
@@ -495,6 +497,7 @@ void main() {
               productRepositoryProvider.overrideWithValue(_EmptyProductRepo()),
               activityRepositoryProvider.overrideWithValue(_EmptyActivityRepo()),
               costRepositoryProvider.overrideWithValue(_EmptyCostRepo()),
+              expenseRepositoryProvider.overrideWithValue(FakeExpenseRepository()),
               abcInputRepositoryProvider.overrideWithValue(_EmptyAbcInputRepo()),
               reconciliationRepositoryProvider
                   .overrideWithValue(_EmptyReconciliationRepo()),
@@ -552,6 +555,10 @@ void main() {
         expect(find.text('Belum ada menu'), findsOneWidget);
 
         await tester.tap(find.byKey(const Key('nav_tab_abc')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('costs_segment_expenses')), findsOneWidget);
+        expect(find.byKey(const Key('expense_add_button')), findsOneWidget);
+        await tester.tap(find.byKey(const Key('costs_segment_abc')));
         await tester.pumpAndSettle();
         expect(find.text('TAHAP 1 — SUMBER DAYA KE AKTIVITAS'), findsOneWidget);
 

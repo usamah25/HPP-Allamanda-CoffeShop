@@ -332,6 +332,29 @@ abstract final class AppErrorMapper {
     if (message.contains('Biaya sumber daya tidak ditemukan')) {
       return 'Muat ulang daftar biaya sumber daya lalu coba lagi.';
     }
+    if (message.contains('dikelola dari Pengeluaran Operasional')) {
+      return 'Buka tab Biaya → Pengeluaran untuk mengubah atau menghapus transaksi sumbernya.';
+    }
+    if (message.contains('Hanya workspace demo')) {
+      return 'Workspace produksi dilindungi dan tidak dapat dihapus melalui aksi reset demo.';
+    }
+    if (message.contains('Pemilik workspace')) {
+      return 'Minta pemilik workspace untuk menjalankan tindakan ini.';
+    }
+    if (message.contains('Total alokasi default kategori')) {
+      return 'Sesuaikan persentase alokasi default kategori hingga tepat 100%, atau kosongkan semua baris.';
+    }
+    if (message.contains('Nominal pengeluaran harus lebih dari 0')) {
+      return 'Masukkan nominal pengeluaran yang lebih besar dari Rp0.';
+    }
+    if (message.contains('Transaksi pengeluaran tidak ditemukan') ||
+        message.contains('Kategori pengeluaran tidak ditemukan')) {
+      return 'Muat ulang daftar pengeluaran lalu coba kembali.';
+    }
+    if (message.contains('data demo Okt-Nov 2026') ||
+        message.contains('sudah memiliki data')) {
+      return 'Gunakan tombol "Buat Demo Okt–Nov 2026" untuk membuat workspace simulasi baru yang terpisah.';
+    }
     return null;
   }
 }

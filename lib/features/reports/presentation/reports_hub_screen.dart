@@ -3,12 +3,13 @@ import 'package:allamanda_hpp/core/widgets/accent_title.dart';
 import 'package:allamanda_hpp/features/history/presentation/calculation_history_tab.dart';
 import 'package:allamanda_hpp/features/reconciliation/presentation/period_reconciliation_screen.dart';
 import 'package:allamanda_hpp/features/reports/presentation/cost_trends_tab.dart';
+import 'package:allamanda_hpp/features/reports/presentation/expense_report_tab.dart';
 import 'package:allamanda_hpp/features/reports/presentation/period_export_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Sub-sections of Tab 5 (`Laporan`).
-enum ReportsHubTab { reconciliation, history, analytics }
+enum ReportsHubTab { reconciliation, expenses, history, analytics }
 
 /// Tab 5 (`Laporan`) container uniting Rekonsiliasi (US-503), Riwayat (US-602),
 /// and Analisis & Ekspor (US-603 / US-604).
@@ -42,6 +43,11 @@ class _ReportsHubScreenState extends ConsumerState<ReportsHubScreen> {
           'Rekonsiliasi',
           'Audit aliran biaya operasional periode ini: setiap rupiah terlacak '
               'sebagai terserap menu, kapasitas menganggur, atau belum dialokasikan.',
+        ),
+      ReportsHubTab.expenses => (
+          'Pengeluaran',
+          'Ringkasan pengeluaran bulanan, komposisi kategori, tren MoM, '
+              'rekonsiliasi 3-lapis, dan perbandingan HPP antar periode.',
         ),
       ReportsHubTab.history => (
           'Riwayat',
@@ -77,7 +83,17 @@ class _ReportsHubScreenState extends ConsumerState<ReportsHubScreen> {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: 5),
+                  Expanded(
+                    child: _TabPill(
+                      key: const Key('reports_tab_expenses'),
+                      label: 'Pengeluaran',
+                      selected: _activeTab == ReportsHubTab.expenses,
+                      onTap: () =>
+                          setState(() => _activeTab = ReportsHubTab.expenses),
+                    ),
+                  ),
+                  const SizedBox(width: 5),
                   Expanded(
                     child: _TabPill(
                       key: const Key('reports_tab_history'),
@@ -87,7 +103,7 @@ class _ReportsHubScreenState extends ConsumerState<ReportsHubScreen> {
                           setState(() => _activeTab = ReportsHubTab.history),
                     ),
                   ),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: 5),
                   Expanded(
                     child: _TabPill(
                       key: const Key('reports_tab_analytics'),
@@ -107,6 +123,7 @@ class _ReportsHubScreenState extends ConsumerState<ReportsHubScreen> {
           child: switch (_activeTab) {
             ReportsHubTab.reconciliation =>
               const PeriodReconciliationScreen(embedded: true),
+            ReportsHubTab.expenses => const ExpenseReportTab(),
             ReportsHubTab.history => const CalculationHistoryTab(),
             ReportsHubTab.analytics => CostTrendsTab(
                 exportSectionBuilder: (context, period, periodRecords) =>
@@ -143,7 +160,7 @@ class _TabPill extends StatelessWidget {
         constraints: const BoxConstraints(minHeight: 40),
         child: Container(
           alignment: Alignment.center,
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
           decoration: BoxDecoration(
             color: selected ? AppColors.ink : AppColors.background,
             borderRadius: BorderRadius.circular(AppRadius.button),
@@ -156,6 +173,7 @@ class _TabPill extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  fontSize: 11,
                   color: selected ? AppColors.background : AppColors.ink,
                   fontWeight: FontWeight.w500,
                 ),

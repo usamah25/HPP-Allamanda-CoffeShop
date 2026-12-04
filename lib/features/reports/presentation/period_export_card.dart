@@ -5,6 +5,8 @@ import 'package:allamanda_hpp/core/widgets/app_buttons.dart';
 import 'package:allamanda_hpp/core/widgets/editorial_primitives.dart';
 import 'package:allamanda_hpp/core/widgets/state_views.dart';
 import 'package:allamanda_hpp/features/auth/presentation/auth_providers.dart';
+import 'package:allamanda_hpp/features/expenses/domain/expense_models.dart';
+import 'package:allamanda_hpp/features/expenses/presentation/expense_providers.dart';
 import 'package:allamanda_hpp/features/history/domain/calculation_history_models.dart';
 import 'package:allamanda_hpp/features/readiness/presentation/readiness_providers.dart';
 import 'package:allamanda_hpp/features/reconciliation/presentation/reconciliation_providers.dart';
@@ -56,6 +58,12 @@ class _PeriodExportCardState extends ConsumerState<PeriodExportCard> {
       final workspaceName =
           ref.read(activeWorkspaceProvider)?.name ?? 'Allamanda Kopi Bintaro';
       final recon = ref.read(periodReconciliationProvider).asData?.value;
+      final ExpensePeriodSummary? expSummary =
+          ref.read(expenseSummaryProvider).asData?.value;
+      final List<ExpenseRecord> expList =
+          ref.read(periodExpensesProvider).asData?.value ?? const [];
+      final FullCostReconciliation? fullRecon =
+          ref.read(fullCostReconciliationProvider).asData?.value;
       final statusLabel = _dataStatusLabel();
       final exporter = ref.read(reportFileExporterProvider);
 
@@ -70,6 +78,9 @@ class _PeriodExportCardState extends ConsumerState<PeriodExportCard> {
           period: widget.period,
           snapshots: widget.periodRecords,
           reconciliation: recon,
+          expenseSummary: expSummary,
+          expenses: expList,
+          fullReconciliation: fullRecon,
           dataStatusLabel: statusLabel,
         );
         await exporter.exportPdf(bytes: bytes, filename: filename);
@@ -86,6 +97,9 @@ class _PeriodExportCardState extends ConsumerState<PeriodExportCard> {
           period: widget.period,
           snapshots: widget.periodRecords,
           reconciliation: recon,
+          expenseSummary: expSummary,
+          expenses: expList,
+          fullReconciliation: fullRecon,
           dataStatusLabel: statusLabel,
         );
         await exporter.exportExcel(bytes: bytes, filename: filename);
@@ -105,8 +119,10 @@ class _PeriodExportCardState extends ConsumerState<PeriodExportCard> {
   @override
   Widget build(BuildContext context) {
     final recon = ref.watch(periodReconciliationProvider).asData?.value;
-    final hasExportableData =
-        widget.periodRecords.isNotEmpty || (recon != null && !recon.isEmpty);
+    final expSummary = ref.watch(expenseSummaryProvider).asData?.value;
+    final hasExportableData = widget.periodRecords.isNotEmpty ||
+        (recon != null && !recon.isEmpty) ||
+        (expSummary != null && !expSummary.isEmpty);
     final theme = Theme.of(context);
 
     return Container(
@@ -124,9 +140,9 @@ class _PeriodExportCardState extends ConsumerState<PeriodExportCard> {
           const SizedBox(height: 4),
           Text(
             hasExportableData
-                ? 'Unduh atau bagikan ringkasan rekonsiliasi & snapshot HPP '
+                ? 'Unduh atau bagikan ringkasan rekonsiliasi, pengeluaran operasional, & snapshot HPP '
                     '${formatPeriodIndonesian(widget.period)} dalam format PDF atau Excel (.xlsx).'
-                : 'Belum ada data rekonsiliasi maupun snapshot HPP pada '
+                : 'Belum ada data rekonsiliasi, pengeluaran, maupun snapshot HPP pada '
                     '${formatPeriodIndonesian(widget.period)} untuk diekspor.',
             style: theme.textTheme.bodySmall,
           ),

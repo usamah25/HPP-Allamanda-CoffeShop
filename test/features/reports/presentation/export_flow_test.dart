@@ -5,6 +5,7 @@ import 'package:allamanda_hpp/core/theme/app_theme.dart';
 import 'package:allamanda_hpp/features/auth/data/workspace_repository.dart';
 import 'package:allamanda_hpp/features/auth/domain/auth_models.dart';
 import 'package:allamanda_hpp/features/auth/presentation/auth_providers.dart';
+import 'package:allamanda_hpp/features/expenses/presentation/expense_providers.dart';
 import 'package:allamanda_hpp/features/history/data/calculation_history_repository.dart';
 import 'package:allamanda_hpp/features/history/domain/calculation_history_models.dart';
 import 'package:allamanda_hpp/features/history/presentation/calculation_detail_screen.dart';
@@ -24,6 +25,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../../helpers/fx01_hpp_json.dart';
 import '../../../helpers/stub_readiness_repository.dart';
+import '../../expenses/fake_expense_repository.dart';
 
 class _RecordingExporter implements ReportFileExporter {
   final List<({String filename, Uint8List bytes})> pdfExports = [];
@@ -171,6 +173,7 @@ void main() {
               _StubHistoryRepo(const []),
             ),
             reconciliationRepositoryProvider.overrideWithValue(_StubReconRepo()),
+            expenseRepositoryProvider.overrideWithValue(FakeExpenseRepository()),
             readinessRepositoryProvider.overrideWithValue(
               StubReadinessRepository(),
             ),
@@ -207,6 +210,7 @@ void main() {
               _StubHistoryRepo([record]),
             ),
             reconciliationRepositoryProvider.overrideWithValue(_StubReconRepo()),
+            expenseRepositoryProvider.overrideWithValue(FakeExpenseRepository()),
             readinessRepositoryProvider.overrideWithValue(
               StubReadinessRepository(),
             ),
