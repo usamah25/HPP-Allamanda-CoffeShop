@@ -91,6 +91,7 @@ declare
   v_cat_name text;
   v_note text;
   v_rc_id uuid;
+  v_prev_sync text := coalesce(current_setting('allamanda.expense_sync', true), '');
 begin
   if p_category is null or p_period is null then
     return null;
@@ -126,6 +127,7 @@ begin
          and resource_cost_id = v_rc_id;
       delete from public.resource_costs where id = v_rc_id;
     end if;
+    perform set_config('allamanda.expense_sync', v_prev_sync, true);
     return null;
   end if;
 
@@ -166,6 +168,7 @@ begin
      and classification in ('abc_labor', 'abc_overhead')
      and resource_cost_id is distinct from v_rc_id;
 
+  perform set_config('allamanda.expense_sync', v_prev_sync, true);
   return v_rc_id;
 end $$;
 
@@ -182,6 +185,7 @@ declare
   v_exp public.expenses%rowtype;
   v_rc_id uuid;
   v_note text;
+  v_prev_sync text := coalesce(current_setting('allamanda.expense_sync', true), '');
 begin
   perform set_config('allamanda.expense_sync', '1', true);
 
@@ -192,12 +196,13 @@ begin
    where source_type = 'expense_ledger'
      and source_expense_id = p_expense_id;
 
-  if not found or v_exp.allocation_mode <> 'individual'
+  if v_exp.id is null or v_exp.allocation_mode <> 'individual'
      or v_exp.classification not in ('abc_labor', 'abc_overhead') then
     if v_rc_id is not null then
       update public.expenses set resource_cost_id = null where id = p_expense_id and resource_cost_id = v_rc_id;
       delete from public.resource_costs where id = v_rc_id;
     end if;
+    perform set_config('allamanda.expense_sync', v_prev_sync, true);
     return null;
   end if;
 
@@ -229,6 +234,7 @@ begin
     update public.expenses set resource_cost_id = v_rc_id where id = v_exp.id;
   end if;
 
+  perform set_config('allamanda.expense_sync', v_prev_sync, true);
   return v_rc_id;
 end $$;
 
@@ -372,6 +378,7 @@ declare
   v_uid uuid := auth.uid();
   v_rc_id uuid;
   v_custom_alloc jsonb;
+  v_prev_sync text := coalesce(current_setting('allamanda.expense_sync', true), '');
 begin
   if p_payload is null or jsonb_typeof(p_payload) <> 'object' then
     raise exception 'Payload pengeluaran tidak valid';
@@ -524,6 +531,7 @@ begin
     end if;
   end if;
 
+  perform set_config('allamanda.expense_sync', v_prev_sync, true);
   return v_id;
 end $$;
 
@@ -536,6 +544,7 @@ set search_path = public, pg_temp
 as $$
 declare
   v_old public.expenses%rowtype;
+  v_prev_sync text := coalesce(current_setting('allamanda.expense_sync', true), '');
 begin
   select * into v_old from public.expenses where id = p_expense;
   if not found then
@@ -557,6 +566,8 @@ begin
          and source_expense_id = p_expense;
     end if;
   end if;
+
+  perform set_config('allamanda.expense_sync', v_prev_sync, true);
 end $$;
 
 -- ---------------------------------------------------------------- 7. Idempotent monthly recurring expense generation
@@ -793,6 +804,7 @@ set search_path = public, pg_temp
 as $$
 declare
   v_is_demo boolean;
+  v_prev_sync text := coalesce(current_setting('allamanda.expense_sync', true), '');
 begin
   perform public._assert_workspace_access(p_workspace, true);
 
@@ -815,4 +827,5 @@ begin
   delete from public.expenses where workspace_id = p_workspace;
   delete from public.recurring_expense_templates where workspace_id = p_workspace;
   delete from public.workspaces where id = p_workspace;
+  perform set_config('allamanda.expense_sync', v_prev_sync, true);
 end $$;
