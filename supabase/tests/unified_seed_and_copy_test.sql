@@ -169,15 +169,29 @@ begin
     raise exception 'FAIL [4a]: primary workspace must be protected from delete_demo_workspace';
   end if;
 
+  -- Used operational category is blocked by expense_ledger protection trigger / FK
   v_err := false;
   begin
     delete from public.expense_categories
      where workspace_id = ws_main and name = 'Gas (LPG Dapur/Oven)';
+  exception
+    when foreign_key_violation then v_err := true;
+    when raise_exception then v_err := sqlerrm like '%Pengeluaran Operasional%';
+  end;
+  if not v_err then
+    raise exception 'FAIL [4b]: deleting a used operational category must be blocked';
+  end if;
+
+  -- Used non-ABC category (no resource_cost cascade) is blocked directly by FK constraint
+  v_err := false;
+  begin
+    delete from public.expense_categories
+     where workspace_id = ws_main and name = 'Pengeluaran Tak Terduga & Lain-lain';
   exception when foreign_key_violation then
     v_err := true;
   end;
   if not v_err then
-    raise exception 'FAIL [4b]: deleting a category referenced by expenses must fail with FK violation';
+    raise exception 'FAIL [4c]: deleting a category referenced by expenses must fail with FK violation';
   end if;
 
   -- 5. Editing one Oct simulation expense promotes ONLY that row to `user_entry`
