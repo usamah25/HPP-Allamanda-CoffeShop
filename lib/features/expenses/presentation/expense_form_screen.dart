@@ -7,6 +7,7 @@ import 'package:allamanda_hpp/core/period/period_provider.dart';
 import 'package:allamanda_hpp/core/theme/app_colors.dart';
 import 'package:allamanda_hpp/core/widgets/app_buttons.dart';
 import 'package:allamanda_hpp/core/widgets/editorial_primitives.dart';
+import 'package:allamanda_hpp/core/widgets/editorial_selector.dart';
 import 'package:allamanda_hpp/core/widgets/state_views.dart';
 import 'package:allamanda_hpp/features/expenses/domain/expense_models.dart';
 import 'package:allamanda_hpp/features/expenses/presentation/expense_providers.dart';
@@ -152,20 +153,18 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                DropdownButtonFormField<ExpenseClassification>(
-                  initialValue: cls,
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Jenis biaya',
-                  ),
-                  items: [
+                EditorialSelectorField<ExpenseClassification>(
+                  value: cls,
+                  labelText: 'Jenis biaya',
+                  sheetTitle: 'Pilih Jenis Biaya',
+                  options: [
                     for (final c in ExpenseClassification.values)
-                      DropdownMenuItem(
+                      EditorialOption(
                         value: c,
-                        child: Text(
-                          c.shortLabel,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                        label: c.shortLabel,
+                        subtitle: c.explanation,
+                        badge: c.isAbcEligible ? 'HPP' : 'Non-HPP',
+                        badgeAccent: c.isAbcEligible,
                       ),
                   ],
                   onChanged: (v) {
@@ -401,21 +400,35 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
-                  child: DropdownButtonFormField<String>(
+                  child: EditorialSelectorField<String>(
                     key: ValueKey('expense_cat_$_categoryId'),
-                    initialValue: selectedCategory?.id,
-                    isExpanded: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Kategori',
-                    ),
-                    items: [
+                    value: selectedCategory?.id,
+                    labelText: 'Kategori',
+                    sheetTitle: 'Pilih Kategori Pengeluaran',
+                    sheetSubtitle:
+                        'Cari kategori atau buat kategori baru sesuai kebutuhan kedai.',
+                    hintText: 'Pilih kategori...',
+                    leadingIcon: Icons.category_outlined,
+                    searchHint: 'Cari gas, listrik, sewa, gaji...',
+                    addNewLabel: 'Tambah kategori baru',
+                    onAddNew: () async {
+                      await _openQuickCreateCategory();
+                      return _categoryId;
+                    },
+                    options: [
                       for (final cat in selectable)
-                        DropdownMenuItem(
+                        EditorialOption<String>(
                           value: cat.id,
-                          child: Text(
-                            cat.isActive ? cat.name : '${cat.name} (Arsip)',
-                            overflow: TextOverflow.ellipsis,
-                          ),
+                          label: cat.isActive
+                              ? cat.name
+                              : '${cat.name} (Arsip)',
+                          subtitle: (cat.description?.trim().isNotEmpty ?? false)
+                              ? cat.description!.trim()
+                              : cat.defaultClassification.shortLabel,
+                          badge: cat.defaultClassification.isAbcEligible
+                              ? 'HPP'
+                              : 'Non-HPP',
+                          badgeAccent: cat.defaultClassification.isAbcEligible,
                         ),
                     ],
                     onChanged: (value) {
@@ -533,21 +546,19 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
                   style: theme.textTheme.bodySmall?.copyWith(fontSize: 11),
                 ),
                 children: [
-                  DropdownButtonFormField<ExpenseClassification>(
+                  EditorialSelectorField<ExpenseClassification>(
                     key: const Key('expense_class_dropdown'),
-                    initialValue: _classification,
-                    isExpanded: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Pengelompokan biaya',
-                    ),
-                    items: [
+                    value: _classification,
+                    labelText: 'Pengelompokan biaya',
+                    sheetTitle: 'Pengelompokan Biaya',
+                    options: [
                       for (final c in ExpenseClassification.values)
-                        DropdownMenuItem(
+                        EditorialOption(
                           value: c,
-                          child: Text(
-                            c.label,
-                            overflow: TextOverflow.ellipsis,
-                          ),
+                          label: c.label,
+                          subtitle: c.explanation,
+                          badge: c.isAbcEligible ? 'HPP' : 'Non-HPP',
+                          badgeAccent: c.isAbcEligible,
                         ),
                     ],
                     onChanged: (v) {
@@ -555,18 +566,14 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
                     },
                   ),
                   const SizedBox(height: 12),
-                  DropdownButtonFormField<PaymentMethod>(
-                    initialValue: _paymentMethod,
-                    isExpanded: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Cara bayar',
-                    ),
-                    items: [
+                  EditorialSelectorField<PaymentMethod>(
+                    value: _paymentMethod,
+                    labelText: 'Cara bayar',
+                    sheetTitle: 'Pilih Cara Bayar',
+                    leadingIcon: Icons.payments_outlined,
+                    options: [
                       for (final m in PaymentMethod.values)
-                        DropdownMenuItem(
-                          value: m,
-                          child: Text(m.label, overflow: TextOverflow.ellipsis),
-                        ),
+                        EditorialOption(value: m, label: m.label),
                     ],
                     onChanged: (v) {
                       if (v != null) setState(() => _paymentMethod = v);

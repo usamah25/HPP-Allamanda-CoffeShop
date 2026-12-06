@@ -7,6 +7,7 @@ import 'package:allamanda_hpp/core/widgets/accent_title.dart';
 import 'package:allamanda_hpp/core/widgets/app_buttons.dart';
 import 'package:allamanda_hpp/core/widgets/bracket_card.dart';
 import 'package:allamanda_hpp/core/widgets/editorial_primitives.dart';
+import 'package:allamanda_hpp/core/widgets/editorial_selector.dart';
 import 'package:allamanda_hpp/core/widgets/state_views.dart';
 import 'package:allamanda_hpp/core/widgets/status_badge.dart';
 import 'package:allamanda_hpp/features/expenses/domain/expense_models.dart';
@@ -191,27 +192,28 @@ class _ExpensesOverviewTabState extends ConsumerState<ExpensesOverviewTab> {
           ),
           if (categories.isNotEmpty) ...[
             const SizedBox(height: 10),
-            DropdownButtonFormField<String?>(
+            EditorialSelectorField<String?>(
               key: ValueKey('cat_filter_$activeFilterCategory'),
-              initialValue: activeFilterCategory,
-              isExpanded: true,
-              decoration: const InputDecoration(
-                labelText: 'Filter kategori',
-                contentPadding:
-                    EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              ),
-              items: [
-                const DropdownMenuItem<String?>(
+              value: activeFilterCategory,
+              labelText: 'Filter kategori',
+              sheetTitle: 'Filter Berdasarkan Kategori',
+              leadingIcon: Icons.tune_rounded,
+              searchHint: 'Cari kategori...',
+              compact: true,
+              options: [
+                const EditorialOption<String?>(
                   value: null,
-                  child: Text('Semua kategori'),
+                  label: 'Semua kategori',
+                  subtitle: 'Tampilkan seluruh transaksi periode ini',
                 ),
                 for (final cat in categories)
-                  DropdownMenuItem<String?>(
+                  EditorialOption<String?>(
                     value: cat.id,
-                    child: Text(
-                      cat.isActive ? cat.name : '${cat.name} (Arsip)',
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                    label: cat.isActive ? cat.name : '${cat.name} (Arsip)',
+                    badge: cat.defaultClassification.isAbcEligible
+                        ? 'HPP'
+                        : 'Non-HPP',
+                    badgeAccent: cat.defaultClassification.isAbcEligible,
                   ),
               ],
               onChanged: (value) => setState(() => _selectedCategoryId = value),

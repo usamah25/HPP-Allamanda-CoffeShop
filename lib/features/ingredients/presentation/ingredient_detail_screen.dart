@@ -9,8 +9,10 @@ import 'package:allamanda_hpp/core/widgets/bracket_card.dart';
 import 'package:allamanda_hpp/core/widgets/editorial_primitives.dart';
 import 'package:allamanda_hpp/core/widgets/state_views.dart';
 import 'package:allamanda_hpp/core/widgets/status_badge.dart';
+import 'package:allamanda_hpp/features/ingredients/data/ingredient_purchase_repository.dart';
 import 'package:allamanda_hpp/features/ingredients/domain/ingredient_models.dart';
 import 'package:allamanda_hpp/features/ingredients/presentation/ingredient_providers.dart';
+import 'package:allamanda_hpp/features/ingredients/presentation/record_purchase_sheet.dart';
 import 'package:decimal/decimal.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -127,6 +129,66 @@ class _IngredientDetailScreenState
     }
   }
 
+  Future<void> _recordPurchase(Ingredient ingredient) async {
+    final saved = await showRecordIngredientPurchaseSheet(
+      context,
+      ingredients: [ingredient],
+      initialIngredient: ingredient,
+    );
+    if (saved && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Pembelian dicatat. Harga terbaru otomatis dipakai untuk menghitung HPP.',
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<void> _deletePurchase(IngredientPurchaseRecord rec) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        backgroundColor: AppColors.background,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.card),
+        ),
+        title: const Text('Hapus catatan pembelian?'),
+        content: Text(
+          'Pembelian ${CurrencyFormatter.formatDecimal(rec.qtyInput, maxFractionDigits: 4)} ${rec.unitInput} '
+          '(${CurrencyFormatter.formatRupiah(rec.totalPrice)}) pada ${_formatDate(rec.purchasedAt)} akan dihapus.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(false),
+            child: const Text('Batal', style: TextStyle(color: AppColors.muted)),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(true),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    setState(() {
+      _isMutating = true;
+      _actionError = null;
+    });
+    try {
+      await ref.read(ingredientPurchaseActionsProvider).delete(
+            purchaseId: rec.id,
+            ingredientId: rec.ingredientId,
+          );
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _actionError = AppErrorMapper.map(error));
+    } finally {
+      if (mounted) setState(() => _isMutating = false);
+    }
+  }
+
   String _formatDate(DateTime d) {
     final dd = d.day.toString().padLeft(2, '0');
     final mm = d.month.toString().padLeft(2, '0');
@@ -179,6 +241,9 @@ class _IngredientDetailScreenState
             color: AppColors.accent,
             onRefresh: () async {
               ref.invalidate(ingredientDetailProvider(widget.ingredientId));
+              ref.invalidate(
+                ingredientPurchasesByItemProvider(widget.ingredientId),
+              );
               ref.invalidate(
                 ingredientPriceHistoryProvider(widget.ingredientId),
               );
@@ -263,6 +328,14 @@ class _IngredientDetailScreenState
                 ],
                 const SizedBox(height: AppSpacing.md),
                 PrimaryButton(
+                  key: const Key('ingredient_record_purchase_button'),
+                  icon: Icons.add_shopping_cart_rounded,
+                  label: 'Catat Pembelian Baru',
+                  onPressed:
+                      _isMutating ? null : () => _recordPurchase(ingredient),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                SecondaryButton(
                   key: const Key('ingredient_edit_button'),
                   label: 'Ubah Bahan / Perbarui Harga',
                   onPressed: _isMutating
@@ -300,6 +373,107 @@ class _IngredientDetailScreenState
                     style: theme.textTheme.bodySmall,
                   ),
                 ],
+                const SizedBox(height: AppSpacing.xl),
+                const AccentTitle(prefix: 'Riwayat ', accentWord: 'Pembelian'),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  'Setiap kali belanja ulang bahan ini, catat di sini. Total belanja tersimpan rapi '
+                  'dan harga pembelian terbaru otomatis dipakai menghitung HPP.',
+                  style: theme.textTheme.bodySmall,
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Builder(
+                  builder: (context) {
+                    final purchases = ref
+                            .watch(
+                              ingredientPurchasesByItemProvider(
+                                widget.ingredientId,
+                              ),
+                            )
+                            .asData
+                            ?.value ??
+                        const <IngredientPurchaseRecord>[];
+                    if (purchases.isEmpty) {
+                      return Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: AppColors.surface,
+                          borderRadius: BorderRadius.circular(AppRadius.card),
+                          border: Border.all(color: AppColors.line),
+                        ),
+                        child: Text(
+                          'Belum ada catatan pembelian berulang. Tekan "Catat Pembelian Baru" '
+                          'saat membeli bahan ini lagi.',
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      );
+                    }
+                    final totalSpent = purchases.fold<Decimal>(
+                      Decimal.zero,
+                      (sum, p) => sum + p.totalPrice,
+                    );
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SectionMicroLabel(
+                          '${purchases.length} pembelian · Total ${CurrencyFormatter.formatRupiah(totalSpent)}',
+                        ),
+                        const SizedBox(height: 6),
+                        for (final p in purchases)
+                          Card(
+                            margin: const EdgeInsets.only(bottom: 8),
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(14, 11, 6, 11),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          '${_formatDate(p.purchasedAt)} · '
+                                          '${CurrencyFormatter.formatDecimal(p.qtyInput, maxFractionDigits: 4)} ${p.unitInput}',
+                                          style: theme.textTheme.titleMedium,
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          '${CurrencyFormatter.formatRupiah(p.unitCostPerBase, decimalDigits: p.unitCostPerBase.isInteger ? 0 : 2)} / ${ingredient.baseUnit.dbValue}'
+                                          '${(p.sourceNote?.trim().isNotEmpty ?? false) ? ' · ${p.sourceNote!.trim()}' : ''}',
+                                          style: theme.textTheme.bodySmall,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  Text(
+                                    CurrencyFormatter.formatRupiah(
+                                      p.totalPrice,
+                                    ),
+                                    style:
+                                        theme.textTheme.titleMedium?.copyWith(
+                                      color: AppColors.accent,
+                                    ),
+                                  ),
+                                  IconButton(
+                                    tooltip: 'Hapus pembelian',
+                                    onPressed: _isMutating
+                                        ? null
+                                        : () => _deletePurchase(p),
+                                    icon: const Icon(
+                                      Icons.delete_outline,
+                                      size: 18,
+                                      color: AppColors.muted,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                      ],
+                    );
+                  },
+                ),
                 const SizedBox(height: AppSpacing.xl),
                 const AccentTitle(prefix: 'Riwayat ', accentWord: 'Harga'),
                 const SizedBox(height: AppSpacing.sm),

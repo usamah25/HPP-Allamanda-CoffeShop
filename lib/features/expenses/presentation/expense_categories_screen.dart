@@ -3,6 +3,7 @@ import 'package:allamanda_hpp/core/theme/app_colors.dart';
 import 'package:allamanda_hpp/core/widgets/accent_title.dart';
 import 'package:allamanda_hpp/core/widgets/app_buttons.dart';
 import 'package:allamanda_hpp/core/widgets/editorial_primitives.dart';
+import 'package:allamanda_hpp/core/widgets/editorial_selector.dart';
 import 'package:allamanda_hpp/core/widgets/state_views.dart';
 import 'package:allamanda_hpp/core/widgets/status_badge.dart';
 import 'package:allamanda_hpp/features/expenses/domain/expense_models.dart';
@@ -79,21 +80,19 @@ class _ExpenseCategoriesScreenState
                   ),
                 ),
                 const SizedBox(height: 12),
-                DropdownButtonFormField<ExpenseClassification>(
+                EditorialSelectorField<ExpenseClassification>(
                   key: const Key('cat_dialog_class_dropdown'),
-                  initialValue: cls,
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Pengelompokan biaya',
-                  ),
-                  items: [
+                  value: cls,
+                  labelText: 'Pengelompokan biaya',
+                  sheetTitle: 'Pilih Pengelompokan Biaya',
+                  options: [
                     for (final c in ExpenseClassification.values)
-                      DropdownMenuItem(
+                      EditorialOption(
                         value: c,
-                        child: Text(
-                          c.label,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                        label: c.label,
+                        subtitle: c.explanation,
+                        badge: c.isAbcEligible ? 'HPP' : 'Non-HPP',
+                        badgeAccent: c.isAbcEligible,
                       ),
                   ],
                   onChanged: (v) {

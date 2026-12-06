@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 /// Do not replace with dark themes, dominant pastels, or alternate palettes.
 abstract final class AppColors {
   static const Color accent = Color(0xFFF26A1B);
+  static const Color accentSurface = Color(0xFFFFF5EF);
   static const Color ink = Color(0xFF111111);
   static const Color muted = Color(0xFF777777);
   static const Color navInactive = Color(0xFF9A9A9A);
