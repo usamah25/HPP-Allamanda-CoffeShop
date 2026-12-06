@@ -252,7 +252,7 @@ class ExpenseReportTab extends ConsumerWidget {
   static String _pctText(Decimal part, Decimal total) {
     if (total <= Decimal.zero) return '0%';
     final pct = ((part * Decimal.fromInt(100)) / total)
-        .toDecimal(scaleOnInfinitePrecision: 1);
+        .toDecimal(scaleOnInfinitePrecision: 4);
     return '${CurrencyFormatter.formatDecimal(pct, maxFractionDigits: 1)}%';
   }
 
@@ -523,7 +523,7 @@ class _HppPeriodComparisonSection extends StatelessWidget {
               final diff = n.unitCost - o.unitCost;
               final pct = o.unitCost > Decimal.zero
                   ? ((diff * Decimal.fromInt(100)) / o.unitCost)
-                      .toDecimal(scaleOnInfinitePrecision: 1)
+                      .toDecimal(scaleOnInfinitePrecision: 4)
                   : Decimal.zero;
               return KeyValueLine(
                 label: n.productName,

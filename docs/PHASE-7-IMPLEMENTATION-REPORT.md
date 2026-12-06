@@ -163,3 +163,20 @@ Per the FASE 7 finalization directive on `phase7/operational-expenses` (leaving 
    - `productCategorySuggestionsProvider` always provides 1-tap `Kopi`, `Non-Kopi`, and `Makanan` chips alongside any custom user-entered category.
    - `ProductsScreen` provides horizontal category filter chips when more than one distinct category exists, while preserving free-form custom categories.
    - `SupabaseProductRemoteDataSource.insertProduct` calls `ensure_default_product_activity_usage` after creating a new menu.
+
+
+- GitHub Actions CI Run #42 (`3542a71`): **GREEN** (`https://github.com/usamah25/HPP-Allamanda-CoffeShop/actions/runs/47606230016` — `engine` & `test` Success).
+
+---
+
+## 9. Repeat Ingredient Purchases (`0012`), UX Polish & Final QA / Client Guide
+
+1. **Commit `8dd8a02` — Repeat Ingredient Purchases, Inline Recipe & Modern Selectors (CI Run #43 GREEN — `https://github.com/usamah25/HPP-Allamanda-CoffeShop/actions/runs/47610844726`):**
+   - **Additive Migration `0012_ingredient_purchases.sql`** (`supabase/tests/ingredient_purchases_test.sql`): append-only/RPC-controlled `ingredient_purchases` ledger (`SELECT`-only RLS), atomic `record_ingredient_purchase`, `delete_ingredient_purchase`, and `ingredient_purchase_summary` with latest-purchase price sync and backdated purchase guard, strictly separate from operational expenses (`D-35`).
+   - **Modern Selectors (`EditorialSelectorField<T>`):** replaced primary `DropdownButtonFormField` controls across 9 screens with responsive floating dialog (`>= 640px`) / modal bottom sheet (`< 640px`), search when `>= 6` items, badges, and optional pinned `+ Tambah` footer (`D-36`).
+   - **Inline Recipe Builder & Collapsed Ingredient Options:** embedded `Resep & Komposisi Bahan` directly inside `ProductFormScreen` with exact `Decimal` preview + `Simpan & Hitung HPP`; folded `Susut bahan (%)`, `Status data`, and `Catatan sumber` under collapsed `Opsi tambahan (opsional)` in `IngredientFormScreen` (`D-36`).
+   - Updated developer references in `docs/04-DATABASE.md` and `docs/08-DECISIONS-AND-OPEN-QUESTIONS.md` (`D-35`, `D-36`).
+2. **Final Phase QA, Bug Fix & Client Documentation (this commit):**
+   - **QA Fix (`lib/features/reports/presentation/expense_report_tab.dart`):** replaced truncated `.toDecimal(scaleOnInfinitePrecision: 1)` with `.toDecimal(scaleOnInfinitePrecision: 4)` in `_pctText` (line 255) and `_HppPeriodComparisonSection` (line 526) so `CurrencyFormatter.formatDecimal(..., maxFractionDigits: 1)` applies consistent half-up rounding matching `report_aggregator.dart` and `hpp_calculation_screen.dart` (e.g., Nov 2026 expense shares display `46,1%`, `49,7%`, and `4,3%` instead of truncated `46%`, `49,6%`, and `4,2%`).
+   - **Client User Guide (`docs/PANDUAN_PENGGUNA_ALLAMANDA.md`):** plain, jargon-free Indonesian guide (BAB 1–9 + FAQ) with 14 visually verified desktop screenshots saved under `docs/images/panduan/` (`01-beranda.png` .. `14-laporan-analisis-ekspor.png`). Kept strictly separate from technical developer documentation.
+   - **Live Chrome QA (`http://localhost:8088`, Desktop `1280×800` & Mobile `412×915`):** 0 console errors, 0 failed network requests, 0 layout overflows; verified PDF (`Laporan_HPP_Allamanda_Kopi_Bintaro_2026-11.pdf`) & Excel (`Laporan_HPP_Allamanda_Kopi_Bintaro_2026-11.xlsx`) exports, repeat ingredient purchase latest-price sync & revert separation from operational expenses, `Makanan` filter + `Cireng Bumbu Rujak` HPP (`Rp11.113`), `Es Kopi Gula Aren` inline recipe (`Rp11.069` / HPP `Rp13.863` / price `Rp28.000`), and refreshed half-up rounded shares (`46,1%`, `49,7%`, `4,3%`).
