@@ -12,6 +12,7 @@ import 'package:allamanda_hpp/features/costs/presentation/resource_costs_screen.
 import 'package:allamanda_hpp/features/expenses/domain/expense_models.dart';
 import 'package:allamanda_hpp/features/expenses/presentation/category_default_allocation_screen.dart';
 import 'package:allamanda_hpp/features/expenses/presentation/expense_categories_screen.dart';
+import 'package:allamanda_hpp/features/expenses/presentation/expense_detail_screen.dart';
 import 'package:allamanda_hpp/features/expenses/presentation/expense_form_screen.dart';
 import 'package:allamanda_hpp/features/expenses/presentation/expense_providers.dart';
 import 'package:allamanda_hpp/features/expenses/presentation/expenses_overview_tab.dart';
@@ -20,6 +21,7 @@ import 'package:decimal/decimal.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 
 import '../fake_expense_repository.dart';
 
@@ -520,4 +522,126 @@ void main() {
     expect(find.byKey(const Key('cost_edit_rc-manual')), findsOneWidget);
     expect(find.byKey(const Key('cost_delete_rc-manual')), findsOneWidget);
   });
+
+  testWidgets(
+    'ExpenseDetailScreen delete pops cleanly without refetching deleted record (no HTTP 406)',
+    (tester) async {
+      final target = ExpenseRecord(
+        id: 'e-del-1',
+        workspaceId: _demoWs.id,
+        categoryId: 'c-gas',
+        categoryName: 'Gas (LPG Dapur/Oven)',
+        name: 'Uji Hapus Gas',
+        classification: ExpenseClassification.abcOverhead,
+        amount: Decimal.fromInt(125000),
+        transactionDate: DateTime(2026, 11, 20),
+        period: DateTime(2026, 11, 1),
+        paymentMethod: PaymentMethod.bankTransfer,
+        isEstimate: false,
+        sourceNote: 'Struk uji',
+      );
+      final fake = FakeExpenseRepository(
+        categories: [
+          ExpenseCategory(
+            id: 'c-gas',
+            workspaceId: _demoWs.id,
+            name: 'Gas (LPG Dapur/Oven)',
+            defaultClassification: ExpenseClassification.abcOverhead,
+          ),
+        ],
+        expenses: [target],
+      );
+      final router = GoRouter(
+        initialLocation: '/list',
+        routes: [
+          GoRoute(
+            path: '/list',
+            builder: (context, _) => Scaffold(
+              body: Center(
+                child: ElevatedButton(
+                  key: const Key('open_detail_btn'),
+                  onPressed: () => context.push('/detail/${target.id}'),
+                  child: const Text('Daftar Pengeluaran'),
+                ),
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/detail/:id',
+            builder: (_, state) => ExpenseDetailScreen(
+              expenseId: state.pathParameters['id']!,
+            ),
+          ),
+        ],
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            activeWorkspaceProvider.overrideWithValue(_demoWs),
+            selectedPeriodProvider.overrideWith(
+              () => _FixedPeriodController(target.period),
+            ),
+            expenseRepositoryProvider.overrideWithValue(fake),
+          ],
+          child: MaterialApp.router(
+            theme: AppTheme.light(useGoogleFonts: false),
+            routerConfig: router,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('open_detail_btn')));
+      await tester.pumpAndSettle();
+
+      expect(find.text(target.name), findsOneWidget);
+      final callsBeforeDelete = fake.getExpenseCalls.length;
+      expect(callsBeforeDelete, 1);
+
+      final deleteBtn = find.byKey(const Key('expense_detail_delete_button'));
+      await tester.scrollUntilVisible(
+        deleteBtn,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(deleteBtn);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('expense_delete_confirm_button')));
+      await tester.pumpAndSettle();
+
+      // Popped back to list, deleted from repo, and ZERO refetch on expenseDetailProvider.
+      expect(find.text('Daftar Pengeluaran'), findsOneWidget);
+      expect(fake.expenses.any((e) => e.id == target.id), isFalse);
+      expect(fake.getExpenseCalls.length, callsBeforeDelete);
+    },
+  );
+
+  testWidgets(
+    'ExpenseDetailScreen shows friendly empty view when expense is missing (maybeSingle null)',
+    (tester) async {
+      final fake = FakeExpenseRepository();
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            activeWorkspaceProvider.overrideWithValue(_demoWs),
+            selectedPeriodProvider.overrideWith(
+              () => _FixedPeriodController(DateTime(2026, 11, 1)),
+            ),
+            expenseRepositoryProvider.overrideWithValue(fake),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.light(useGoogleFonts: false),
+            home: const ExpenseDetailScreen(expenseId: 'non-existent-id'),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Transaksi tidak ditemukan'), findsOneWidget);
+      expect(find.text('Kembali'), findsOneWidget);
+    },
+  );
 }

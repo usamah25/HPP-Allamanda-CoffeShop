@@ -4,6 +4,7 @@ import 'package:allamanda_hpp/core/errors/app_failure.dart';
 import 'package:allamanda_hpp/core/formatters/currency_formatter.dart';
 import 'package:allamanda_hpp/core/formatters/indonesian_number_parser.dart';
 import 'package:allamanda_hpp/core/period/period_provider.dart';
+import 'package:allamanda_hpp/core/router/app_router.dart';
 import 'package:allamanda_hpp/core/theme/app_colors.dart';
 import 'package:allamanda_hpp/core/widgets/app_buttons.dart';
 import 'package:allamanda_hpp/core/widgets/editorial_primitives.dart';
@@ -316,6 +317,28 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
           );
         },
         data: (rec) {
+          if (rec == null) {
+            return Scaffold(
+              appBar: AppBar(
+                leading: const EditorialBackButton(),
+                title: const Text('Ubah Pengeluaran'),
+              ),
+              body: AppEmptyView(
+                icon: Icons.receipt_long_outlined,
+                title: 'Transaksi tidak ditemukan',
+                description:
+                    'Pengeluaran ini mungkin sudah dihapus atau tidak lagi tersedia.',
+                actionLabel: 'Kembali',
+                onAction: () {
+                  if (context.canPop()) {
+                    context.pop();
+                  } else {
+                    context.go(AppRoutes.abc);
+                  }
+                },
+              ),
+            );
+          }
           _initFromRecord(rec);
           return _buildScaffold(context, categoriesAsync);
         },

@@ -14,7 +14,7 @@ Dokumen teknis operasional untuk admin/pengembang saat menyiapkan akun, menjalan
 | Region | `ap-southeast-1` (Singapura) |
 | Engine | PostgreSQL `17.12` |
 | API URL | `https://feshknthmfwfahlxpheq.supabase.co` |
-| Migrasi terpasang | **`0001_init` s.d. `0013_security_definer_privilege_hardening`** (13/13 berurutan) |
+| Migrasi repositori | **`0001_init` s.d. `0014_ingredient_purchase_price_revert`** (`0001`–`0013` terpasang di Cloud; `0014` aditif pemulihan harga pembelian bahan tunggal) |
 | Storage bucket privat | `product-photos`, `expense-receipts` (`public = false`, batas `300 KB`, WebP/JPEG) |
 
 > **Aturan keamanan:** Aplikasi Flutter **hanya** menggunakan *Publishable key* (`sb_publishable_...`) atau legacy `anon` key melalui `--dart-define`. `service_role` / *secret key* **tidak boleh** dimasukkan ke kode, repositori Git, file build, maupun log.

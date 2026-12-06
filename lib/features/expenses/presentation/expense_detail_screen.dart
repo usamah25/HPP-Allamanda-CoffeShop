@@ -66,7 +66,11 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
     try {
       await ref.read(periodExpensesProvider.notifier).deleteExpense(record.id);
       if (!mounted) return;
-      context.pop();
+      if (context.canPop()) {
+        context.pop();
+      } else {
+        context.go(AppRoutes.abc);
+      }
     } catch (error) {
       if (!mounted) return;
       setState(() => _error = AppErrorMapper.map(error));
@@ -102,6 +106,22 @@ class _ExpenseDetailScreenState extends ConsumerState<ExpenseDetailScreen> {
           );
         },
         data: (record) {
+          if (record == null) {
+            return AppEmptyView(
+              icon: Icons.receipt_long_outlined,
+              title: 'Transaksi tidak ditemukan',
+              description:
+                  'Pengeluaran ini mungkin sudah dihapus atau tidak lagi tersedia.',
+              actionLabel: 'Kembali',
+              onAction: () {
+                if (context.canPop()) {
+                  context.pop();
+                } else {
+                  context.go(AppRoutes.abc);
+                }
+              },
+            );
+          }
           return ListView(
             padding: const EdgeInsets.fromLTRB(20, 18, 20, 32),
             children: [

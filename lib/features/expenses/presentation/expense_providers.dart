@@ -155,12 +155,15 @@ class PeriodExpensesController extends AsyncNotifier<List<ExpenseRecord>> {
   Future<void> deleteExpense(String id) async {
     final repo = ref.read(expenseRepositoryProvider);
     await repo.deleteExpense(id: id);
-    _invalidateDependentProviders(id);
+    _invalidateDependentProviders(id, invalidateDetail: false);
     await reload();
   }
 
-  void _invalidateDependentProviders(String expenseId) {
-    if (expenseId.isNotEmpty) {
+  void _invalidateDependentProviders(
+    String expenseId, {
+    bool invalidateDetail = true,
+  }) {
+    if (invalidateDetail && expenseId.isNotEmpty) {
       ref.invalidate(expenseDetailProvider(expenseId));
     }
     ref.invalidate(allExpensesProvider);
@@ -192,7 +195,7 @@ final allExpensesProvider = FutureProvider<List<ExpenseRecord>>((ref) async {
 });
 
 final expenseDetailProvider =
-    FutureProvider.family<ExpenseRecord, String>((ref, id) {
+    FutureProvider.autoDispose.family<ExpenseRecord?, String>((ref, id) {
   final repo = ref.watch(expenseRepositoryProvider);
   return repo.getExpense(id: id);
 });

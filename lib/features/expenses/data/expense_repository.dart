@@ -53,7 +53,7 @@ abstract interface class ExpenseRepository {
     required String workspaceId,
   });
 
-  Future<ExpenseRecord> getExpense({required String id});
+  Future<ExpenseRecord?> getExpense({required String id});
 
   Future<ExpenseRecord> saveExpense({
     required String workspaceId,
@@ -365,14 +365,14 @@ class SupabaseExpenseRepository implements ExpenseRepository {
   }
 
   @override
-  Future<ExpenseRecord> getExpense({required String id}) async {
+  Future<ExpenseRecord?> getExpense({required String id}) async {
     try {
       final row = await _client
           .from('expenses')
           .select(_expenseSelect)
           .eq('id', id)
-          .single();
-      return mapExpenseRow(row);
+          .maybeSingle();
+      return row == null ? null : mapExpenseRow(row);
     } catch (error) {
       throw AppErrorMapper.map(error);
     }
@@ -455,7 +455,14 @@ class SupabaseExpenseRepository implements ExpenseRepository {
         'save_expense',
         params: {'p_payload': payload},
       );
-      return getExpense(id: expenseId);
+      final saved = await getExpense(id: expenseId);
+      if (saved == null) {
+        throw const ValidationFailure(
+          message: 'Transaksi pengeluaran tidak ditemukan setelah disimpan.',
+          actionHint: 'Muat ulang daftar pengeluaran untuk memeriksa hasilnya.',
+        );
+      }
+      return saved;
     } catch (error) {
       // D-17 cleanup: remove orphan receipt if database RPC fails.
       if (uploadedPath != null) {
@@ -474,7 +481,7 @@ class SupabaseExpenseRepository implements ExpenseRepository {
     String? oldReceiptPath;
     try {
       final existing = await getExpense(id: id);
-      oldReceiptPath = existing.receiptPath;
+      oldReceiptPath = existing?.receiptPath;
     } catch (_) {
       oldReceiptPath = null;
     }

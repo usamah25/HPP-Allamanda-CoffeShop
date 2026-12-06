@@ -154,6 +154,134 @@ begin
     raise exception 'FAIL [7b]: HPP should match prior latest purchase after deleting id_p3';
   end if;
 
+  -- 7c. Deleting ALL remaining purchases reverts Susu to its exact 0011 Nov seed baseline (Rp23.500/L on 2026-11-03)
+  perform public.delete_ingredient_purchase(id_p2);
+  perform public.delete_ingredient_purchase(id_back);
+  perform public.delete_ingredient_purchase(id_p1);
+  if not exists (
+    select 1 from public.ingredients
+     where id = ing_susu
+       and purchase_price = 23500
+       and purchase_qty_base = 1000
+       and purchase_qty_input = 1
+       and purchase_unit_input = 'L'
+       and purchased_at = '2026-11-03'
+       and is_estimate = true
+       and source_type = 'seed_simulation'
+  ) then
+    raise exception 'FAIL [7c]: deleting all remaining purchases must restore exact Nov seed baseline for Susu';
+  end if;
+
+  -- 7d. Deleting the SOLE purchase on a seeded ingredient (Biji Kopi Espresso Blend: Rp300.000/kg, 2026-11-03)
+  declare
+    ing_kopi uuid;
+    id_sole uuid;
+    id_oo1 uuid;
+    id_oo2 uuid;
+    id_m_p1 uuid;
+    id_m_p2 uuid;
+    id_bd uuid;
+  begin
+    select id into ing_kopi from public.ingredients where workspace_id = ws_main and name = 'Biji Kopi Espresso Blend';
+
+    id_sole := public.record_ingredient_purchase(jsonb_build_object(
+      'workspace_id', ws_main,
+      'ingredient_id', ing_kopi,
+      'qty_input', '5',
+      'unit_input', 'kg',
+      'total_price', '1650000',
+      'purchased_at', '2026-12-10',
+      'source_note', 'Sole purchase test'
+    ));
+    if (select purchase_price / purchase_qty_base from public.ingredients where id = ing_kopi) <> 330 then
+      raise exception 'FAIL [7d-pre]: expected Kopi updated to 330 Rp/g';
+    end if;
+
+    perform public.delete_ingredient_purchase(id_sole);
+    if not exists (
+      select 1 from public.ingredients
+       where id = ing_kopi
+         and purchase_price = 300000
+         and purchase_qty_base = 1000
+         and purchase_qty_input = 1
+         and purchase_unit_input = 'kg'
+         and purchased_at = '2026-11-03'
+         and is_estimate = true
+         and source_type = 'seed_simulation'
+    ) then
+      raise exception 'FAIL [7d]: deleting sole purchase must restore exact seed baseline Rp300.000/kg (2026-11-03)';
+    end if;
+
+    -- 7e. Out-of-order delete (older purchase deleted first, then newest deleted) must NOT revert to deleted older purchase
+    id_oo1 := public.record_ingredient_purchase(jsonb_build_object(
+      'workspace_id', ws_main, 'ingredient_id', ing_kopi,
+      'qty_input', '2', 'unit_input', 'kg', 'total_price', '640000',
+      'purchased_at', '2026-12-05', 'source_note', 'OO #1'
+    ));
+    id_oo2 := public.record_ingredient_purchase(jsonb_build_object(
+      'workspace_id', ws_main, 'ingredient_id', ing_kopi,
+      'qty_input', '2', 'unit_input', 'kg', 'total_price', '700000',
+      'purchased_at', '2026-12-12', 'source_note', 'OO #2'
+    ));
+    perform public.delete_ingredient_purchase(id_oo1);
+    if (select purchase_price / purchase_qty_base from public.ingredients where id = ing_kopi) <> 350 then
+      raise exception 'FAIL [7e-mid]: deleting non-latest purchase must leave latest 350 Rp/g active';
+    end if;
+    perform public.delete_ingredient_purchase(id_oo2);
+    if (select purchase_price / purchase_qty_base from public.ingredients where id = ing_kopi) <> 300
+       or (select purchased_at from public.ingredients where id = ing_kopi) <> '2026-11-03' then
+      raise exception 'FAIL [7e]: out-of-order delete must restore seed 300 Rp/g, not deleted OO #1';
+    end if;
+
+    -- 7f. Manual price edit newer than an earlier purchase wins when a newer purchase is deleted
+    id_m_p1 := public.record_ingredient_purchase(jsonb_build_object(
+      'workspace_id', ws_main, 'ingredient_id', ing_kopi,
+      'qty_input', '1', 'unit_input', 'kg', 'total_price', '310000',
+      'purchased_at', '2026-12-02', 'source_note', 'P1 earlier'
+    ));
+    update public.ingredients
+       set purchase_price = 160000,
+           purchase_qty_base = 500,
+           purchase_qty_input = 500,
+           purchase_unit_input = 'g',
+           purchased_at = '2026-12-08',
+           is_estimate = false,
+           source_note = 'Manual edit 500g pack'
+     where id = ing_kopi;
+    id_m_p2 := public.record_ingredient_purchase(jsonb_build_object(
+      'workspace_id', ws_main, 'ingredient_id', ing_kopi,
+      'qty_input', '1', 'unit_input', 'kg', 'total_price', '360000',
+      'purchased_at', '2026-12-15', 'source_note', 'P2 newer'
+    ));
+    perform public.delete_ingredient_purchase(id_m_p2);
+    if not exists (
+      select 1 from public.ingredients
+       where id = ing_kopi
+         and purchase_price = 160000
+         and purchase_qty_base = 500
+         and purchase_qty_input = 500
+         and purchase_unit_input = 'g'
+         and purchased_at = '2026-12-08'
+         and is_estimate = false
+         and source_note = 'Manual edit 500g pack'
+    ) then
+      raise exception 'FAIL [7f]: must restore newer manual edit (Rp160.000/500g on 2026-12-08), not older P1';
+    end if;
+
+    -- 7g. Deleting a backdated purchase leaves active price untouched
+    id_bd := public.record_ingredient_purchase(jsonb_build_object(
+      'workspace_id', ws_main, 'ingredient_id', ing_kopi,
+      'qty_input', '1', 'unit_input', 'kg', 'total_price', '290000',
+      'purchased_at', '2026-11-01', 'source_note', 'Backdated'
+    ));
+    perform public.delete_ingredient_purchase(id_bd);
+    if (select purchase_price from public.ingredients where id = ing_kopi) <> 160000
+       or (select purchased_at from public.ingredients where id = ing_kopi) <> '2026-12-08' then
+      raise exception 'FAIL [7g]: deleting backdated purchase must not alter active price';
+    end if;
+    perform public.delete_ingredient_purchase(id_m_p1);
+  end;
+
   -- 8. Cross-workspace RLS isolation
   perform set_config('request.jwt.claim.sub', u_other::text, true);
   perform set_config('request.jwt.claims', json_build_object('sub', u_other::text, 'role', 'authenticated')::text, true);

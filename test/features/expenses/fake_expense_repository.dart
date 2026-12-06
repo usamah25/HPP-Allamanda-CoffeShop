@@ -229,14 +229,12 @@ class FakeExpenseRepository implements ExpenseRepository {
         .toList(growable: false);
   }
 
+  final List<String> getExpenseCalls = <String>[];
+
   @override
-  Future<ExpenseRecord> getExpense({required String id}) async {
-    return expenses.firstWhere(
-      (e) => e.id == id,
-      orElse: () => throw const ValidationFailure(
-        message: 'Transaksi pengeluaran tidak ditemukan.',
-      ),
-    );
+  Future<ExpenseRecord?> getExpense({required String id}) async {
+    getExpenseCalls.add(id);
+    return expenses.where((e) => e.id == id).firstOrNull;
   }
 
   @override
