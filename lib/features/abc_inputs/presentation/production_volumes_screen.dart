@@ -21,7 +21,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Monthly production volumes per active menu (US-405).
 class ProductionVolumesScreen extends ConsumerStatefulWidget {
-  const ProductionVolumesScreen({super.key});
+  const ProductionVolumesScreen({super.key, this.embedded = false});
+
+  final bool embedded;
 
   @override
   ConsumerState<ProductionVolumesScreen> createState() =>
@@ -72,38 +74,29 @@ class _ProductionVolumesScreenState
         (workspace?.capacityMode ?? CapacityMode.capacity) ==
             CapacityMode.absorbAll;
 
-    return Scaffold(
-      appBar: AppBar(
-        leading: const EditorialBackButton(),
-        title: const Text('Volume Produksi Bulanan'),
-        bottom: const PreferredSize(
-          preferredSize: Size.fromHeight(1),
-          child: Divider(height: 1),
-        ),
-      ),
-      body: RefreshIndicator(
-        color: AppColors.accent,
-        onRefresh: () async {
-          await Future.wait([
-            ref.read(productsProvider.notifier).reload(),
-            ref.read(productionVolumesProvider.notifier).reload(),
-          ]);
-        },
-        child: ListView(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          children: [
-            const AccentTitle(prefix: 'Volume ', accentWord: 'Produksi'),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              isAbsorbAll
-                  ? 'Wajib diisi pada mode Serap Semua Biaya: total unit diproduksi '
-                      'menjadi pembagi tarif aktivitas bulan ini.'
-                  : 'Disarankan diisi agar laporan rekonsiliasi dapat menghitung '
-                      'biaya terserap dan kapasitas menganggur secara tepat.',
-              style: theme.textTheme.bodySmall,
-            ),
-            const SizedBox(height: AppSpacing.md),
-            const PeriodSelectorBar(),
+    final body = RefreshIndicator(
+      color: AppColors.accent,
+      onRefresh: () async {
+        await Future.wait([
+          ref.read(productsProvider.notifier).reload(),
+          ref.read(productionVolumesProvider.notifier).reload(),
+        ]);
+      },
+      child: ListView(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        children: [
+          const AccentTitle(prefix: 'Produksi ', accentWord: 'Bulanan'),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            isAbsorbAll
+                ? 'Masukkan jumlah gelas/porsi yang diproduksi bulan ini untuk '
+                    'membagi biaya operasional ke setiap menu.'
+                : 'Masukkan jumlah gelas/porsi yang diproduksi bulan ini untuk '
+                    'membantu perhitungan biaya operasional per produk.',
+            style: theme.textTheme.bodySmall,
+          ),
+          const SizedBox(height: AppSpacing.md),
+          const PeriodSelectorBar(),
             if (_actionError != null) ...[
               const SizedBox(height: AppSpacing.md),
               InlineErrorBanner(
@@ -173,7 +166,22 @@ class _ProductionVolumesScreenState
             ),
           ],
         ),
+      );
+
+    if (widget.embedded) {
+      return body;
+    }
+
+    return Scaffold(
+      appBar: AppBar(
+        leading: const EditorialBackButton(),
+        title: const Text('Produksi Bulanan'),
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1),
+        ),
       ),
+      body: body,
     );
   }
 }

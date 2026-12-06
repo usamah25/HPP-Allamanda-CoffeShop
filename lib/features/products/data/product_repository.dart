@@ -114,7 +114,15 @@ class SupabaseProductRemoteDataSource implements ProductRemoteDataSource {
         .insert(payload)
         .select(_productSelect)
         .single();
-    return Map<String, dynamic>.from(row);
+    final mapped = Map<String, dynamic>.from(row);
+    await _client.rpc<Object?>(
+      'ensure_default_product_activity_usage',
+      params: {
+        'p_workspace': mapped['workspace_id'],
+        'p_product': mapped['id'],
+      },
+    );
+    return mapped;
   }
 
   @override

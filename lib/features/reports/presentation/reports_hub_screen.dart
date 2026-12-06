@@ -3,19 +3,23 @@ import 'package:allamanda_hpp/core/widgets/accent_title.dart';
 import 'package:allamanda_hpp/features/history/presentation/calculation_history_tab.dart';
 import 'package:allamanda_hpp/features/reconciliation/presentation/period_reconciliation_screen.dart';
 import 'package:allamanda_hpp/features/reports/presentation/cost_trends_tab.dart';
+import 'package:allamanda_hpp/features/reports/presentation/expense_report_tab.dart';
 import 'package:allamanda_hpp/features/reports/presentation/period_export_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Sub-sections of Tab 5 (`Laporan`).
-enum ReportsHubTab { reconciliation, history, analytics }
+///
+/// `reconciliation` enum value is retained for internal backwards compatibility
+/// with existing tests, while the user-facing bar shows 3 clean, jargon-free tabs:
+/// `Pengeluaran`, `Riwayat HPP`, and `Analisis`.
+enum ReportsHubTab { expenses, history, analytics, reconciliation }
 
-/// Tab 5 (`Laporan`) container uniting Rekonsiliasi (US-503), Riwayat (US-602),
-/// and Analisis & Ekspor (US-603 / US-604).
+/// Tab 5 (`Laporan`): Simple, plain-Indonesian business reports & PDF/Excel export.
 class ReportsHubScreen extends ConsumerStatefulWidget {
   const ReportsHubScreen({
     super.key,
-    this.initialTab = ReportsHubTab.reconciliation,
+    this.initialTab = ReportsHubTab.expenses,
   });
 
   final ReportsHubTab initialTab;
@@ -38,18 +42,21 @@ class _ReportsHubScreenState extends ConsumerState<ReportsHubScreen> {
     final theme = Theme.of(context);
 
     final (accentWord, subtitle) = switch (_activeTab) {
-      ReportsHubTab.reconciliation => (
-          'Rekonsiliasi',
-          'Audit aliran biaya operasional periode ini: setiap rupiah terlacak '
-              'sebagai terserap menu, kapasitas menganggur, atau belum dialokasikan.',
+      ReportsHubTab.expenses => (
+          'Pengeluaran',
+          'Ringkasan biaya bulanan, perbandingan antarbulan, HPP menu, serta unduh PDF dan Excel.',
         ),
       ReportsHubTab.history => (
-          'Riwayat',
-          'Arsip permanen perhitungan HPP dan rekomendasi harga jual yang disimpan server.',
+          'Riwayat HPP',
+          'Arsip perhitungan HPP, harga jual, dan margin per menu yang tersimpan.',
         ),
       ReportsHubTab.analytics => (
           'Analisis',
           'Komposisi biaya per menu, tren HPP bulanan, serta ekspor PDF dan Excel.',
+        ),
+      ReportsHubTab.reconciliation => (
+          'Biaya',
+          'Ringkasan pembagian biaya operasional ke seluruh menu bulan ini.',
         ),
     };
 
@@ -69,19 +76,18 @@ class _ReportsHubScreenState extends ConsumerState<ReportsHubScreen> {
                 children: [
                   Expanded(
                     child: _TabPill(
-                      key: const Key('reports_tab_reconciliation'),
-                      label: 'Rekonsiliasi',
-                      selected: _activeTab == ReportsHubTab.reconciliation,
-                      onTap: () => setState(
-                        () => _activeTab = ReportsHubTab.reconciliation,
-                      ),
+                      key: const Key('reports_tab_expenses'),
+                      label: 'Pengeluaran',
+                      selected: _activeTab == ReportsHubTab.expenses,
+                      onTap: () =>
+                          setState(() => _activeTab = ReportsHubTab.expenses),
                     ),
                   ),
                   const SizedBox(width: 6),
                   Expanded(
                     child: _TabPill(
                       key: const Key('reports_tab_history'),
-                      label: 'Riwayat',
+                      label: 'Riwayat HPP',
                       selected: _activeTab == ReportsHubTab.history,
                       onTap: () =>
                           setState(() => _activeTab = ReportsHubTab.history),
@@ -105,8 +111,7 @@ class _ReportsHubScreenState extends ConsumerState<ReportsHubScreen> {
         const Divider(height: 1),
         Expanded(
           child: switch (_activeTab) {
-            ReportsHubTab.reconciliation =>
-              const PeriodReconciliationScreen(embedded: true),
+            ReportsHubTab.expenses => const ExpenseReportTab(),
             ReportsHubTab.history => const CalculationHistoryTab(),
             ReportsHubTab.analytics => CostTrendsTab(
                 exportSectionBuilder: (context, period, periodRecords) =>
@@ -115,6 +120,8 @@ class _ReportsHubScreenState extends ConsumerState<ReportsHubScreen> {
                   periodRecords: periodRecords,
                 ),
               ),
+            ReportsHubTab.reconciliation =>
+              const PeriodReconciliationScreen(embedded: true),
           },
         ),
       ],
@@ -156,6 +163,7 @@ class _TabPill extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  fontSize: 12,
                   color: selected ? AppColors.background : AppColors.ink,
                   fontWeight: FontWeight.w500,
                 ),

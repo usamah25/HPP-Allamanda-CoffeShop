@@ -3,14 +3,22 @@ import 'dart:typed_data';
 import 'package:allamanda_hpp/core/errors/app_failure.dart';
 import 'package:allamanda_hpp/core/formatters/currency_formatter.dart';
 import 'package:allamanda_hpp/core/formatters/indonesian_number_parser.dart';
+import 'package:allamanda_hpp/core/router/app_router.dart';
 import 'package:allamanda_hpp/core/theme/app_colors.dart';
+import 'package:allamanda_hpp/core/units/unit_converter.dart';
 import 'package:allamanda_hpp/core/widgets/accent_title.dart';
 import 'package:allamanda_hpp/core/widgets/app_buttons.dart';
 import 'package:allamanda_hpp/core/widgets/editorial_primitives.dart';
 import 'package:allamanda_hpp/core/widgets/state_views.dart';
+import 'package:allamanda_hpp/features/calculation/presentation/calculation_providers.dart';
+import 'package:allamanda_hpp/features/ingredients/domain/ingredient_models.dart';
+import 'package:allamanda_hpp/features/ingredients/presentation/ingredient_providers.dart';
 import 'package:allamanda_hpp/features/products/domain/product_models.dart';
+import 'package:allamanda_hpp/features/products/presentation/inline_recipe_section.dart';
 import 'package:allamanda_hpp/features/products/presentation/product_photo_box.dart';
 import 'package:allamanda_hpp/features/products/presentation/product_providers.dart';
+import 'package:allamanda_hpp/features/recipes/domain/recipe_models.dart';
+import 'package:allamanda_hpp/features/recipes/presentation/recipe_providers.dart';
 import 'package:decimal/decimal.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -45,6 +53,11 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
   String? _existingPhotoPath;
   bool _removeExistingPhoto = false;
   bool _initializedFromExisting = false;
+  bool _initializedRecipeFromExisting = false;
+  bool _recipeDirty = false;
+  final List<DraftRecipeIngredient> _recipeLines = [];
+  final List<({String recipeItemId, String ingredientId})> _removedRecipeLines =
+      [];
   bool _isSubmitting = false;
   bool _savedDespitePhotoError = false;
   AppFailure? _failure;
@@ -115,7 +128,33 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
     });
   }
 
-  Future<void> _submit() async {
+  void _populateRecipeFromExisting(RecipeMaterialBreakdown breakdown) {
+    if (_initializedRecipeFromExisting) return;
+    _initializedRecipeFromExisting = true;
+    _recipeLines
+      ..clear()
+      ..addAll(
+        breakdown.items.map((line) {
+          final unit = switch (line.baseUnit) {
+            BaseUnit.g => InputUnit.g,
+            BaseUnit.ml => InputUnit.ml,
+            BaseUnit.pcs => InputUnit.pcs,
+          };
+          return DraftRecipeIngredient(
+            recipeItemId: line.id,
+            ingredientId: line.ingredientId,
+            ingredientName: line.ingredientName,
+            baseUnit: line.baseUnit,
+            qtyInput: line.qtyBase,
+            inputUnit: unit,
+            unitCostPerBase: line.unitCost,
+            wastePct: line.wastePct,
+          );
+        }),
+      );
+  }
+
+  Future<void> _submit({bool openHppAfter = false}) async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     FocusScope.of(context).unfocus();
 
@@ -165,6 +204,33 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
 
       if (!mounted) return;
 
+      if (_recipeDirty) {
+        final recipeMut = ref.read(recipeMutationsProvider);
+        for (final removed in _removedRecipeLines) {
+          await recipeMut.deleteItem(
+            productId: result.product.id,
+            ingredientId: removed.ingredientId,
+            recipeItemId: removed.recipeItemId,
+          );
+        }
+        for (final line in _recipeLines) {
+          await recipeMut.upsertItem(
+            input: RecipeItemInput(
+              productId: result.product.id,
+              ingredientId: line.ingredientId,
+              qtyInput: line.qtyInput,
+              inputUnit: line.inputUnit,
+            ),
+            expectedBaseUnit: line.baseUnit,
+          );
+        }
+        _removedRecipeLines.clear();
+        _recipeDirty = false;
+        ref.invalidate(hppCalculationProvider);
+      }
+
+      if (!mounted) return;
+
       if (result.hasPhotoError) {
         final photoErr = result.photoError!;
         setState(() {
@@ -182,7 +248,13 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
         return;
       }
 
-      context.pop();
+      if (openHppAfter) {
+        context.pushReplacement(
+          AppRoutes.hppCalculation(productId: result.product.id),
+        );
+      } else {
+        context.pop();
+      }
     } catch (error) {
       if (!mounted) return;
       setState(() => _failure = AppErrorMapper.map(error));
@@ -218,6 +290,11 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
         },
         data: (existing) {
           _populateFromExisting(existing);
+          final breakdown =
+              ref.watch(recipeBreakdownProvider(widget.productId!)).asData?.value;
+          if (breakdown != null) {
+            _populateRecipeFromExisting(breakdown);
+          }
           return _buildFormScaffold(context, categorySuggestions);
         },
       );
@@ -263,7 +340,7 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
               controller: _nameController,
               textCapitalization: TextCapitalization.words,
               decoration: const InputDecoration(
-                hintText: 'Mis. Es Kopi Gula Aren',
+                hintText: 'Mis. Es Kopi Gula Aren, Matcha, atau Cireng',
               ),
               validator: (value) {
                 if ((value?.trim() ?? '').isEmpty) {
@@ -280,7 +357,7 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
               controller: _categoryController,
               textCapitalization: TextCapitalization.words,
               decoration: const InputDecoration(
-                hintText: 'Mis. Kopi Susu, Non-Kopi, Makanan Ringan',
+                hintText: 'Mis. Kopi, Non-Kopi, Makanan, atau ketik sendiri',
               ),
             ),
             if (categorySuggestions.isNotEmpty) ...[
@@ -371,6 +448,36 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
             Text(
               'Mendukung angka pecahan atau batch besar (mis. 1 gelas, 10 botol, atau 2,5 liter).',
               style: theme.textTheme.bodySmall,
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            InlineRecipeSection(
+              lines: _recipeLines,
+              allIngredients: ref.watch(ingredientsProvider).asData?.value ??
+                  const <Ingredient>[],
+              yieldQty: IndonesianNumberParser.tryParse(
+                    _yieldQtyController.text,
+                  ) ??
+                  Decimal.one,
+              yieldLabel: _yieldLabelController.text,
+              enabled: !_isSubmitting,
+              onAddLine: (line) => setState(() {
+                _recipeLines.add(line);
+                _recipeDirty = true;
+              }),
+              onEditLine: (idx, updated) => setState(() {
+                _recipeLines[idx] = updated;
+                _recipeDirty = true;
+              }),
+              onRemoveLine: (idx) => setState(() {
+                final removed = _recipeLines.removeAt(idx);
+                if (removed.recipeItemId != null) {
+                  _removedRecipeLines.add((
+                    recipeItemId: removed.recipeItemId!,
+                    ingredientId: removed.ingredientId,
+                  ));
+                }
+                _recipeDirty = true;
+              }),
             ),
             const SizedBox(height: AppSpacing.md),
             Text('Deskripsi (opsional)', style: theme.textTheme.titleMedium),
@@ -475,8 +582,18 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
               key: const Key('product_submit_button'),
               label: isEditingNow ? 'Simpan Perubahan' : 'Simpan Menu',
               isLoading: _isSubmitting,
-              onPressed: _submit,
+              onPressed: () => _submit(),
             ),
+            if (_recipeLines.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.sm),
+              SecondaryButton(
+                key: const Key('product_submit_and_calc_button'),
+                label: 'Simpan & Hitung HPP',
+                onPressed: _isSubmitting
+                    ? null
+                    : () => _submit(openHppAfter: true),
+              ),
+            ],
             if (_savedDespitePhotoError) ...[
               const SizedBox(height: AppSpacing.sm),
               SecondaryButton(

@@ -6,7 +6,9 @@ import 'package:go_router/go_router.dart';
 
 /// Five-tab editorial bottom navigation shell (`docs/05-UI-GUIDE.md`).
 ///
-/// Tabs: Beranda, Bahan, Resep, ABC, Laporan.
+/// Single unified business workspace — no separate demo workspace switcher
+/// or prominent demo banners.
+/// Tabs: Beranda, Bahan, Resep, Biaya, Laporan.
 class AppShell extends ConsumerWidget {
   const AppShell({
     super.key,
@@ -16,11 +18,15 @@ class AppShell extends ConsumerWidget {
   final StatefulNavigationShell navigationShell;
 
   static const _tabs = <_TabSpec>[
-    _TabSpec(label: 'Beranda', icon: Icons.home_outlined),
-    _TabSpec(label: 'Bahan', icon: Icons.inventory_2_outlined),
-    _TabSpec(label: 'Resep', icon: Icons.menu_book_outlined),
-    _TabSpec(label: 'ABC', icon: Icons.tune_outlined),
-    _TabSpec(label: 'Laporan', icon: Icons.bar_chart_outlined),
+    _TabSpec(keyName: 'beranda', label: 'Beranda', icon: Icons.home_outlined),
+    _TabSpec(keyName: 'bahan', label: 'Bahan', icon: Icons.inventory_2_outlined),
+    _TabSpec(keyName: 'resep', label: 'Resep', icon: Icons.menu_book_outlined),
+    _TabSpec(
+      keyName: 'abc',
+      label: 'Biaya',
+      icon: Icons.account_balance_wallet_outlined,
+    ),
+    _TabSpec(keyName: 'laporan', label: 'Laporan', icon: Icons.bar_chart_outlined),
   ];
 
   Future<void> _confirmSignOut(BuildContext context, WidgetRef ref) async {
@@ -34,7 +40,7 @@ class AppShell extends ConsumerWidget {
         title: const Text('Keluar dari akun?'),
         content: const Text(
           'Anda perlu masuk kembali menggunakan email dan kata sandi untuk '
-          'mengakses data workspace ini.',
+          'mengakses data usaha ini.',
         ),
         actions: [
           TextButton(
@@ -75,7 +81,7 @@ class AppShell extends ConsumerWidget {
               children: [
                 Flexible(
                   child: Text(
-                    workspace?.name ?? 'Allamanda HPP',
+                    workspace?.name ?? 'Allamanda Kopi',
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.titleLarge?.copyWith(
                       fontSize: 18,
@@ -84,7 +90,7 @@ class AppShell extends ConsumerWidget {
                     ),
                   ),
                 ),
-                const SizedBox(width: 3),
+                const SizedBox(width: 4),
                 Container(
                   width: 5,
                   height: 5,
@@ -137,10 +143,12 @@ class AppShell extends ConsumerWidget {
 
 class _TabSpec {
   const _TabSpec({
+    required this.keyName,
     required this.label,
     required this.icon,
   });
 
+  final String keyName;
   final String label;
   final IconData icon;
 }
@@ -176,7 +184,7 @@ class _EditorialBottomNavBar extends StatelessWidget {
 
             return Expanded(
               child: InkWell(
-                key: Key('nav_tab_${tab.label.toLowerCase()}'),
+                key: Key('nav_tab_${tab.keyName}'),
                 onTap: () => onSelected(index),
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(minHeight: 58),

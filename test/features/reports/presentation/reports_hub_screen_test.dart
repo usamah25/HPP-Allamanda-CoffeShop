@@ -3,6 +3,7 @@ import 'package:allamanda_hpp/core/theme/app_theme.dart';
 import 'package:allamanda_hpp/features/auth/data/workspace_repository.dart';
 import 'package:allamanda_hpp/features/auth/domain/auth_models.dart';
 import 'package:allamanda_hpp/features/auth/presentation/auth_providers.dart';
+import 'package:allamanda_hpp/features/expenses/presentation/expense_providers.dart';
 import 'package:allamanda_hpp/features/history/data/calculation_history_repository.dart';
 import 'package:allamanda_hpp/features/history/domain/calculation_history_models.dart';
 import 'package:allamanda_hpp/features/history/presentation/history_providers.dart';
@@ -19,6 +20,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../helpers/stub_readiness_repository.dart';
+import '../../expenses/fake_expense_repository.dart';
 
 class _StubWorkspaceRepo implements WorkspaceRepository {
   final Workspace _ws = Workspace(
@@ -165,6 +167,7 @@ Future<void> _pumpReports(
           _StubHistoryRepo(records),
         ),
         reconciliationRepositoryProvider.overrideWithValue(_StubReconRepo()),
+        expenseRepositoryProvider.overrideWithValue(FakeExpenseRepository()),
         readinessRepositoryProvider.overrideWithValue(StubReadinessRepository()),
       ],
       child: MaterialApp.router(

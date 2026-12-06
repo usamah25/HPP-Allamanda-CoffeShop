@@ -7,6 +7,7 @@ import 'package:allamanda_hpp/core/widgets/accent_title.dart';
 import 'package:allamanda_hpp/core/widgets/app_buttons.dart';
 import 'package:allamanda_hpp/core/widgets/bracket_card.dart';
 import 'package:allamanda_hpp/core/widgets/editorial_primitives.dart';
+import 'package:allamanda_hpp/core/widgets/editorial_selector.dart';
 import 'package:allamanda_hpp/core/widgets/source_note_field.dart';
 import 'package:allamanda_hpp/core/widgets/state_views.dart';
 import 'package:allamanda_hpp/features/ingredients/domain/ingredient_models.dart';
@@ -285,20 +286,23 @@ class _IngredientFormScreenState extends ConsumerState<IngredientFormScreen> {
                   (value?.trim() ?? '').isEmpty ? 'Nama bahan wajib diisi' : null,
             ),
             const SizedBox(height: AppSpacing.md),
-            Text('Kategori (opsional)', style: theme.textTheme.titleMedium),
-            const SizedBox(height: AppSpacing.sm),
-            DropdownButtonFormField<String?>(
+            EditorialSelectorField<String?>(
               key: const Key('ingredient_category_field'),
-              initialValue: validCategoryId,
-              items: [
-                const DropdownMenuItem<String?>(
+              value: validCategoryId,
+              labelText: 'Kategori (opsional)',
+              sheetTitle: 'Pilih Kategori Bahan',
+              leadingIcon: Icons.category_outlined,
+              searchHint: 'Cari kategori bahan...',
+              enabled: !_isSubmitting,
+              options: [
+                const EditorialOption<String?>(
                   value: null,
-                  child: Text('Tanpa kategori'),
+                  label: 'Tanpa kategori',
                 ),
                 for (final cat in categories)
-                  DropdownMenuItem<String?>(
+                  EditorialOption<String?>(
                     value: cat.id,
-                    child: Text(cat.name),
+                    label: cat.name,
                   ),
               ],
               onChanged: _isSubmitting
@@ -365,14 +369,19 @@ class _IngredientFormScreenState extends ConsumerState<IngredientFormScreen> {
                     children: [
                       Text('Satuan', style: theme.textTheme.titleMedium),
                       const SizedBox(height: AppSpacing.sm),
-                      DropdownButtonFormField<InputUnit>(
+                      EditorialSelectorField<InputUnit>(
                         key: const Key('ingredient_unit_field'),
-                        initialValue: _selectedUnit,
-                        items: [
+                        value: _selectedUnit,
+                        sheetTitle: 'Pilih Satuan Kemasan',
+                        searchable: false,
+                        compact: true,
+                        enabled: !_isSubmitting,
+                        options: [
                           for (final unit in allowedUnits)
-                            DropdownMenuItem<InputUnit>(
+                            EditorialOption<InputUnit>(
                               value: unit,
-                              child: Text(unit.label),
+                              label: unit.label,
+                              badge: unit.symbol,
                             ),
                         ],
                         onChanged: _isSubmitting
@@ -421,77 +430,108 @@ class _IngredientFormScreenState extends ConsumerState<IngredientFormScreen> {
               ),
             ],
             const SizedBox(height: AppSpacing.md),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Susut bahan (%)', style: theme.textTheme.titleMedium),
-                      const SizedBox(height: AppSpacing.sm),
-                      TextFormField(
-                        key: const Key('ingredient_waste_field'),
-                        controller: _wasteController,
-                        enabled: !_isSubmitting,
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        decoration: const InputDecoration(
-                          hintText: '0',
-                          suffixText: '%',
-                        ),
-                        validator: (value) {
-                          final raw = value?.trim() ?? '';
-                          if (raw.isEmpty) return null;
-                          final frac =
-                              IndonesianNumberParser.tryParseWasteFraction(raw);
-                          if (frac == null) return 'Antara 0 dan < 100';
-                          return null;
-                        },
-                      ),
-                    ],
+            Text('Tanggal beli', style: theme.textTheme.titleMedium),
+            const SizedBox(height: AppSpacing.sm),
+            InkWell(
+              key: const Key('ingredient_date_button'),
+              borderRadius: BorderRadius.circular(AppRadius.input),
+              onTap: _isSubmitting ? null : _pickDate,
+              child: InputDecorator(
+                decoration: const InputDecoration(
+                  suffixIcon: Icon(
+                    Icons.calendar_today_outlined,
+                    size: 18,
+                    color: AppColors.muted,
                   ),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Tanggal beli', style: theme.textTheme.titleMedium),
-                      const SizedBox(height: AppSpacing.sm),
-                      InkWell(
-                        key: const Key('ingredient_date_button'),
-                        borderRadius: BorderRadius.circular(AppRadius.input),
-                        onTap: _isSubmitting ? null : _pickDate,
-                        child: InputDecorator(
-                          decoration: const InputDecoration(
-                            suffixIcon: Icon(
-                              Icons.calendar_today_outlined,
-                              size: 18,
-                              color: AppColors.muted,
-                            ),
-                          ),
-                          child: Text(_formatDateId(_purchasedAt)),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+                child: Text(_formatDateId(_purchasedAt)),
+              ),
             ),
-            const SizedBox(height: AppSpacing.lg),
-            SourceNoteSection(
-              isEstimate: _isEstimate,
-              onEstimateChanged: (value) {
-                if (!_isSubmitting) {
-                  setState(() => _isEstimate = value);
-                }
-              },
-              controller: _sourceNoteController,
-              estimateKey: const Key('ingredient_status_estimate'),
-              actualKey: const Key('ingredient_status_actual'),
-              fieldKey: const Key('ingredient_source_note_field'),
+            const SizedBox(height: AppSpacing.md),
+            // Optional accuracy fields folded away cleanly (default: Susut 0% & Estimasi)
+            Theme(
+              data: theme.copyWith(dividerColor: Colors.transparent),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(11),
+                  border: Border.all(color: AppColors.line),
+                ),
+                child: ExpansionTile(
+                  key: const Key('ingredient_more_options_tile'),
+                  tilePadding: const EdgeInsets.symmetric(horizontal: 14),
+                  childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+                  title: Text(
+                    'Opsi tambahan (opsional)',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.ink,
+                    ),
+                  ),
+                  subtitle: Text(
+                    'Susut ${_wasteController.text.trim().isEmpty ? '0' : _wasteController.text.trim()}% · '
+                    '${_isEstimate ? 'Estimasi' : 'Aktual'}',
+                    style: theme.textTheme.bodySmall?.copyWith(fontSize: 11.5),
+                  ),
+                  children: [
+                    const Divider(height: 1),
+                    const SizedBox(height: 12),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'Susut bahan (%)',
+                        style: theme.textTheme.titleMedium,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'Perkiraan bahan terbuang/mencair (mis. es batu 10%). Biarkan 0% jika tidak ada.',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontSize: 11.5,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    TextFormField(
+                      key: const Key('ingredient_waste_field'),
+                      controller: _wasteController,
+                      enabled: !_isSubmitting,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      onChanged: (_) => setState(() {}),
+                      decoration: const InputDecoration(
+                        hintText: '0',
+                        suffixText: '%',
+                        fillColor: AppColors.background,
+                      ),
+                      validator: (value) {
+                        final raw = value?.trim() ?? '';
+                        if (raw.isEmpty) return null;
+                        final frac =
+                            IndonesianNumberParser.tryParseWasteFraction(raw);
+                        if (frac == null) return 'Antara 0 dan < 100';
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    SourceNoteSection(
+                      isEstimate: _isEstimate,
+                      onEstimateChanged: (value) {
+                        if (!_isSubmitting) {
+                          setState(() => _isEstimate = value);
+                        }
+                      },
+                      controller: _sourceNoteController,
+                      estimateKey: const Key('ingredient_status_estimate'),
+                      actualKey: const Key('ingredient_status_actual'),
+                      fieldKey: const Key('ingredient_source_note_field'),
+                    ),
+                  ],
+                ),
+              ),
             ),
             if (_failure != null) ...[
               const SizedBox(height: AppSpacing.md),

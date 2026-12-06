@@ -7,6 +7,7 @@ import 'package:allamanda_hpp/core/widgets/accent_title.dart';
 import 'package:allamanda_hpp/core/widgets/app_buttons.dart';
 import 'package:allamanda_hpp/core/widgets/bracket_card.dart';
 import 'package:allamanda_hpp/core/widgets/editorial_primitives.dart';
+import 'package:allamanda_hpp/core/widgets/editorial_selector.dart';
 import 'package:allamanda_hpp/core/widgets/state_views.dart';
 import 'package:allamanda_hpp/core/widgets/status_badge.dart';
 import 'package:allamanda_hpp/features/ingredients/domain/ingredient_models.dart';
@@ -515,14 +516,21 @@ class _RecipeItemDialogState extends State<_RecipeItemDialog> {
               else ...[
                 Text('Pilih bahan baku', style: theme.textTheme.bodySmall),
                 const SizedBox(height: 6),
-                DropdownButtonFormField<String>(
+                EditorialSelectorField<String>(
                   key: const Key('recipe_ingredient_dropdown'),
-                  initialValue: _selectedIngredientId,
-                  items: [
+                  value: _selectedIngredientId,
+                  labelText: 'Pilih bahan baku',
+                  sheetTitle: 'Pilih Bahan untuk Resep',
+                  searchHint: 'Cari kopi, susu, gula, cireng...',
+                  leadingIcon: Icons.inventory_2_outlined,
+                  options: [
                     for (final ing in widget.availableIngredients)
-                      DropdownMenuItem(
+                      EditorialOption<String>(
                         value: ing.id,
-                        child: Text('${ing.name} (${ing.baseUnit.dbValue})'),
+                        label: '${ing.name} (${ing.baseUnit.dbValue})',
+                        subtitle:
+                            '${CurrencyFormatter.formatRupiah(ing.unitCostPerBase, decimalDigits: ing.unitCostPerBase.isInteger ? 0 : 2)} / ${ing.baseUnit.dbValue}',
+                        badge: ing.categoryName,
                       ),
                   ],
                   onChanged: (value) {
@@ -566,14 +574,19 @@ class _RecipeItemDialogState extends State<_RecipeItemDialog> {
                   const SizedBox(width: 8),
                   Expanded(
                     flex: 2,
-                    child: DropdownButtonFormField<InputUnit>(
+                    child: EditorialSelectorField<InputUnit>(
                       key: const Key('recipe_unit_dropdown'),
-                      initialValue: _selectedInputUnit,
-                      items: [
+                      value: _selectedInputUnit,
+                      labelText: 'Satuan',
+                      sheetTitle: 'Pilih Satuan Takaran',
+                      searchable: false,
+                      compact: true,
+                      options: [
                         for (final unit in units)
-                          DropdownMenuItem(
+                          EditorialOption<InputUnit>(
                             value: unit,
-                            child: Text(unit.symbol),
+                            label: unit.symbol,
+                            subtitle: unit.label,
                           ),
                       ],
                       onChanged: (value) {

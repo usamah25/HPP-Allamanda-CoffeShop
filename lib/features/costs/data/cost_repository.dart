@@ -44,6 +44,7 @@ class SupabaseCostRepository implements CostRepository {
 
   static const _select =
       'id, workspace_id, period, name, amount, is_estimate, source_note, '
+      'source_type, expense_category_id, source_expense_id, '
       'resource_allocations(resource_cost_id, activity_id, share_pct, activities(name))';
 
   @override
@@ -206,6 +207,9 @@ class SupabaseCostRepository implements CostRepository {
       isEstimate: (row['is_estimate'] as bool?) ?? true,
       sourceNote: row['source_note'] as String?,
       allocations: allocations,
+      sourceType: ResourceCostSource.fromDbValue(row['source_type'] as String?),
+      expenseCategoryId: row['expense_category_id'] as String?,
+      sourceExpenseId: row['source_expense_id'] as String?,
     );
   }
 }

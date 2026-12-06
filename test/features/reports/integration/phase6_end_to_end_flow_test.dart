@@ -9,6 +9,7 @@ import 'package:allamanda_hpp/features/calculation/data/calculation_repository.d
 import 'package:allamanda_hpp/features/calculation/domain/calculation_models.dart';
 import 'package:allamanda_hpp/features/calculation/presentation/calculation_providers.dart';
 import 'package:allamanda_hpp/features/calculation/presentation/hpp_calculation_screen.dart';
+import 'package:allamanda_hpp/features/expenses/presentation/expense_providers.dart';
 import 'package:allamanda_hpp/features/history/data/calculation_history_repository.dart';
 import 'package:allamanda_hpp/features/history/domain/calculation_history_models.dart';
 import 'package:allamanda_hpp/features/history/presentation/calculation_detail_screen.dart';
@@ -34,6 +35,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../helpers/fx01_hpp_json.dart';
 import '../../../helpers/stub_readiness_repository.dart';
+import '../../expenses/fake_expense_repository.dart';
 
 class _E2eWorkspaceRepo implements WorkspaceRepository {
   Workspace _ws = Workspace(
@@ -329,6 +331,7 @@ void main() {
             calculationRepositoryProvider.overrideWithValue(calcRepo),
             calculationHistoryRepositoryProvider.overrideWithValue(historyRepo),
             reconciliationRepositoryProvider.overrideWithValue(_E2eReconRepo()),
+            expenseRepositoryProvider.overrideWithValue(FakeExpenseRepository()),
             readinessRepositoryProvider.overrideWithValue(
               StubReadinessRepository(),
             ),

@@ -66,6 +66,7 @@ class Workspace {
     required this.roundingStep,
     required this.capacityMode,
     required this.createdAt,
+    this.isDemo = false,
   });
 
   final String id;
@@ -74,6 +75,7 @@ class Workspace {
   final int roundingStep;
   final CapacityMode capacityMode;
   final DateTime createdAt;
+  final bool isDemo;
 
   @override
   bool operator ==(Object other) =>
@@ -84,9 +86,17 @@ class Workspace {
           role == other.role &&
           roundingStep == other.roundingStep &&
           capacityMode == other.capacityMode &&
-          createdAt == other.createdAt;
+          createdAt == other.createdAt &&
+          isDemo == other.isDemo;
 
   @override
-  int get hashCode =>
-      Object.hash(id, name, role, roundingStep, capacityMode, createdAt);
+  int get hashCode => Object.hash(
+        id,
+        name,
+        role,
+        roundingStep,
+        capacityMode,
+        createdAt,
+        isDemo,
+      );
 }

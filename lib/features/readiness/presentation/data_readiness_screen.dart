@@ -1,4 +1,5 @@
 import 'package:allamanda_hpp/core/errors/app_failure.dart';
+import 'package:allamanda_hpp/core/formatters/currency_formatter.dart';
 import 'package:allamanda_hpp/core/period/period_provider.dart';
 import 'package:allamanda_hpp/core/router/app_router.dart';
 import 'package:allamanda_hpp/core/theme/app_colors.dart';
@@ -6,483 +7,375 @@ import 'package:allamanda_hpp/core/widgets/accent_title.dart';
 import 'package:allamanda_hpp/core/widgets/app_buttons.dart';
 import 'package:allamanda_hpp/core/widgets/bracket_card.dart';
 import 'package:allamanda_hpp/core/widgets/editorial_primitives.dart';
-import 'package:allamanda_hpp/core/widgets/stat_ring.dart';
 import 'package:allamanda_hpp/core/widgets/state_views.dart';
 import 'package:allamanda_hpp/core/widgets/status_badge.dart';
-import 'package:allamanda_hpp/features/auth/domain/auth_models.dart';
-import 'package:allamanda_hpp/features/auth/presentation/auth_providers.dart';
-import 'package:allamanda_hpp/features/readiness/domain/readiness_models.dart';
+import 'package:allamanda_hpp/features/abc_inputs/presentation/abc_input_providers.dart';
+import 'package:allamanda_hpp/features/expenses/presentation/expense_providers.dart';
+import 'package:allamanda_hpp/features/history/domain/calculation_history_models.dart';
+import 'package:allamanda_hpp/features/history/presentation/history_providers.dart';
+import 'package:allamanda_hpp/features/products/presentation/product_providers.dart';
 import 'package:allamanda_hpp/features/readiness/presentation/readiness_providers.dart';
+import 'package:decimal/decimal.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-/// Tab 1 (`Beranda`): Guided Data Readiness (US-406) & FX-01 Demo Loader (US-407).
+/// Tab 1 (`Beranda`): Clean, practical, jargon-free coffee shop dashboard.
 ///
-/// Serves as the temporary Home screen while US-203 Dashboard remains deferred.
-class DataReadinessScreen extends ConsumerStatefulWidget {
+/// Gives the owner an immediate view of monthly expenses, production volume,
+/// menu HPP & margins, and 1-tap shortcuts without dense accounting checklists.
+class DataReadinessScreen extends ConsumerWidget {
   const DataReadinessScreen({super.key});
 
   @override
-  ConsumerState<DataReadinessScreen> createState() =>
-      _DataReadinessScreenState();
-}
-
-class _DataReadinessScreenState extends ConsumerState<DataReadinessScreen> {
-  bool _isMutating = false;
-  AppFailure? _actionError;
-  String? _infoMessage;
-
-  Future<void> _confirmSeedDemo() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: AppColors.background,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.card),
-        ),
-        title: const Text('Muat data contoh FX-01?'),
-        content: const Text(
-          'Data contoh FX-01 (6 bahan, 3 menu, resep, 4 aktivitas, biaya bulanan, '
-          'kapasitas, dan volume) akan dimuat ke workspace kosong ini untuk demo.\n\n'
-          'Semua angka ditandai sebagai Estimasi dengan catatan sumber "Data contoh" '
-          'dan bukan data nyata Allamanda Kopi Bintaro.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Batal', style: TextStyle(color: AppColors.muted)),
-          ),
-          ElevatedButton(
-            key: const Key('readiness_seed_confirm_button'),
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Muat Data Contoh'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true) return;
-
-    setState(() {
-      _isMutating = true;
-      _actionError = null;
-      _infoMessage = null;
-    });
-    try {
-      await ref.read(dataReadinessProvider.notifier).seedDemoData();
-      if (!mounted) return;
-      setState(() {
-        _infoMessage =
-            'Data contoh FX-01 berhasil dimuat (seluruh masukan bertanda Estimasi: "Data contoh").';
-      });
-    } catch (error) {
-      if (!mounted) return;
-      setState(() => _actionError = AppErrorMapper.map(error));
-    } finally {
-      if (mounted) {
-        setState(() => _isMutating = false);
-      }
-    }
-  }
-
-  Future<void> _confirmChangeCapacityMode(CapacityMode currentMode) async {
-    final nextMode = currentMode == CapacityMode.capacity
-        ? CapacityMode.absorbAll
-        : CapacityMode.capacity;
-
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: AppColors.background,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.card),
-        ),
-        title: const Text('Ubah mode tarif ABC?'),
-        content: Text(
-          'Mode tarif akan diubah dari "${currentMode.label}" menjadi "${nextMode.label}".\n\n'
-          '${nextMode == CapacityMode.capacity ? 'Mode Kapasitas Normal mewajibkan kapasitas driver per aktivitas; kapasitas menganggur dilaporkan terpisah.' : 'Mode Serap Semua Biaya mewajibkan volume produksi bulanan; seluruh pool biaya aktivitas terserap oleh menu.'}\n\n'
-          'Perubahan ini hanya berlaku untuk perhitungan baru. '
-          'Seluruh riwayat perhitungan HPP yang sudah tersimpan tidak akan berubah.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Batal', style: TextStyle(color: AppColors.muted)),
-          ),
-          ElevatedButton(
-            key: const Key('readiness_mode_confirm_button'),
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Ubah Mode'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true) return;
-
-    setState(() {
-      _isMutating = true;
-      _actionError = null;
-      _infoMessage = null;
-    });
-    try {
-      await ref.read(dataReadinessProvider.notifier).changeCapacityMode(nextMode);
-      if (!mounted) return;
-      setState(() {
-        _infoMessage =
-            'Mode tarif diubah ke ${nextMode.label}. Riwayat perhitungan tersimpan tetap tidak berubah.';
-      });
-    } catch (error) {
-      if (!mounted) return;
-      setState(() => _actionError = AppErrorMapper.map(error));
-    } finally {
-      if (mounted) {
-        setState(() => _isMutating = false);
-      }
-    }
-  }
-
-  String? _routeForStep(String stepKey) {
-    return switch (stepKey) {
-      'bahan' => AppRoutes.bahan,
-      'menu' || 'resep' => AppRoutes.resep,
-      'aktivitas' => AppRoutes.activities,
-      'sumber_daya' || 'alokasi' => AppRoutes.resourceCosts,
-      'kapasitas' => AppRoutes.activityCapacity,
-      'pemakaian' => AppRoutes.productActivityUsage,
-      'volume' => AppRoutes.productionVolumes,
-      _ => null,
-    };
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final workspace = ref.watch(activeWorkspaceProvider);
-    final readinessAsync = ref.watch(dataReadinessProvider);
+  Widget build(BuildContext context, WidgetRef ref) {
+    final period = ref.watch(selectedPeriodProvider);
+    final summaryAsync = ref.watch(expenseSummaryProvider);
+    final origin = ref.watch(periodDataOriginProvider).asData?.value;
+    final volumes =
+        ref.watch(productionVolumesProvider).asData?.value ?? const {};
+    final products = ref.watch(productsProvider).asData?.value ?? const [];
+    final periodCalcs =
+        ref.watch(periodCalculationsProvider).asData?.value ?? const [];
+    final readiness = ref.watch(dataReadinessProvider).asData?.value;
     final theme = Theme.of(context);
-    final isOwner = workspace?.role == WorkspaceRole.owner;
+
+    final activeProducts = products.where((p) => p.isActive).toList();
+    final totalUnits = volumes.values.fold<Decimal>(
+      Decimal.zero,
+      (sum, v) => sum + v.unitsProduced,
+    );
+
+    // Pick latest saved snapshot per menu for this period.
+    final latestByMenu = <String, CalculationRecord>{};
+    for (final rec in periodCalcs) {
+      final key = rec.productId ?? rec.productName;
+      final existing = latestByMenu[key];
+      if (existing == null || rec.calculatedAt.isAfter(existing.calculatedAt)) {
+        latestByMenu[key] = rec;
+      }
+    }
+    final menuSnapshots = latestByMenu.values.toList()
+      ..sort((a, b) => a.productName.compareTo(b.productName));
 
     return RefreshIndicator(
       color: AppColors.accent,
-      onRefresh: () => ref.read(dataReadinessProvider.notifier).reload(),
+      onRefresh: () async {
+        ref.invalidate(expenseSummaryProvider);
+        ref.invalidate(periodDataOriginProvider);
+        ref.invalidate(periodCalculationsProvider);
+        await Future.wait([
+          ref.read(dataReadinessProvider.notifier).reload(),
+          ref.read(productionVolumesProvider.notifier).reload(),
+        ]);
+      },
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
         children: [
+          const AccentTitle(prefix: 'Ringkasan ', accentWord: 'Usaha'),
+          const SizedBox(height: 4),
+          Text(
+            'Pantau pengeluaran bulanan, jumlah produksi, serta HPP dan margin menu.',
+            style: theme.textTheme.bodySmall,
+          ),
+          const SizedBox(height: 12),
           const PeriodSelectorBar(),
-          if (_actionError != null) ...[
-            const SizedBox(height: 12),
-            InlineErrorBanner(
-              message: _actionError!.message,
-              actionHint: _actionError!.actionHint,
-            ),
-          ],
-          if (_infoMessage != null) ...[
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              decoration: BoxDecoration(
-                color: AppColors.successSurface,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(
-                  color: AppColors.success.withValues(alpha: 0.35),
-                ),
-              ),
-              child: Text(
-                _infoMessage!,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: AppColors.ink,
-                ),
-              ),
-            ),
-          ],
           const SizedBox(height: 14),
-          readinessAsync.when(
+          summaryAsync.when(
             loading: () => const AppLoadingView(
-              message: 'Memeriksa kelengkapan data periode ini...',
+              message: 'Memuat ringkasan bulan ini...',
             ),
-            error: (error, _) {
-              final failure = AppErrorMapper.map(error);
+            error: (err, _) {
+              final f = AppErrorMapper.map(err);
               return AppErrorView(
-                message: failure.message,
-                actionHint: failure.actionHint,
-                onRetry: () => ref.read(dataReadinessProvider.notifier).reload(),
+                message: f.message,
+                actionHint: f.actionHint,
+                onRetry: () => ref.invalidate(expenseSummaryProvider),
               );
             },
-            data: (readiness) => _buildReadyBody(
-              context,
-              readiness: readiness,
-              isOwner: isOwner,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+            data: (summary) {
+              final hasPrev = summary.previousPeriodTotal > Decimal.zero;
+              final deltaPct = summary.deltaPercentVsPrevious;
+              final canCalculate =
+                  (readiness?.ready ?? false) || activeProducts.isNotEmpty;
 
-  Widget _buildReadyBody(
-    BuildContext context, {
-    required DataReadiness readiness,
-    required bool isOwner,
-  }) {
-    final theme = Theme.of(context);
-
-    final StatusBadge readinessBadge;
-    if (!readiness.ready) {
-      readinessBadge = StatusBadge.missing(
-        key: const Key('readiness_status_badge'),
-        label: 'Belum lengkap',
-      );
-    } else if (readiness.estimateInputs > 0) {
-      readinessBadge = StatusBadge.estimate(
-        key: const Key('readiness_status_badge'),
-        label: '${readiness.estimateInputs}/${readiness.totalInputs} estimasi',
-      );
-    } else {
-      readinessBadge = StatusBadge.ready(
-        key: const Key('readiness_status_badge'),
-        label: 'Siap Hitung',
-      );
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // Readiness Hero inside signature orange L-bracket card (`.bk` + `.rc`)
-        BracketCard(
-          padding: const EdgeInsets.all(18),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  StatRing(
-                    valueText:
-                        '${readiness.requiredDoneCount}/${readiness.requiredTotalCount}',
-                    label: 'wajib',
-                    progress: readiness.requiredProgressFraction,
-                    size: 86,
-                    showStar: false,
-                    labelInside: true,
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
+                  BracketCard(
+                    key: const Key('dashboard_hero_card'),
+                    padding: const EdgeInsets.all(18),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const AccentTitle(
-                          prefix: 'Kesiapan ',
-                          accentWord: 'Data',
+                        Row(
+                          children: [
+                            Expanded(
+                              child: SectionMicroLabel(
+                                'Pengeluaran ${formatPeriodShortIndonesian(period)}',
+                              ),
+                            ),
+                            if (hasPrev &&
+                                deltaPct != null &&
+                                summary.totalAll > Decimal.zero)
+                              StatusBadge(
+                                label:
+                                    '${summary.deltaVsPrevious >= Decimal.zero ? '+' : ''}${CurrencyFormatter.formatDecimal(deltaPct, maxFractionDigits: 1)}% MoM',
+                                foregroundColor:
+                                    summary.deltaVsPrevious > Decimal.zero
+                                        ? AppColors.warning
+                                        : AppColors.success,
+                                backgroundColor: AppColors.background,
+                                borderColor:
+                                    summary.deltaVsPrevious > Decimal.zero
+                                        ? AppColors.warning
+                                        : AppColors.success,
+                              ),
+                          ],
                         ),
                         const SizedBox(height: 6),
-                        readinessBadge,
-                        const SizedBox(height: 6),
                         Text(
-                          readiness.ready
-                              ? 'Data siap untuk Hitung HPP'
-                              : 'Hitung HPP masih dikunci',
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            color: readiness.ready
-                                ? AppColors.ink
-                                : AppColors.muted,
+                          CurrencyFormatter.formatRupiah(summary.totalAll),
+                          key: const Key('dashboard_total_expense'),
+                          style: theme.textTheme.displayMedium?.copyWith(
+                            color: AppColors.accent,
                           ),
                         ),
-                        const SizedBox(height: 3),
+                        const SizedBox(height: 4),
                         Text(
-                          readiness.totalInputs == 0
-                              ? 'Belum ada data masukan pada periode ini.'
-                              : '${readiness.estimateInputs} dari ${readiness.totalInputs} masukan berstatus estimasi'
-                                  '${readiness.missingSourceNotes > 0 ? ' (${readiness.missingSourceNotes} tanpa catatan sumber)' : ''}.',
+                          summary.transactionCount == 0
+                              ? 'Belum ada pengeluaran dicatat pada bulan ini.'
+                              : '${summary.transactionCount} transaksi · Operasional HPP ${CurrencyFormatter.formatRupiah(summary.abcEligibleTotal)}',
                           style: theme.textTheme.bodySmall,
+                        ),
+                        const SizedBox(height: 12),
+                        const Divider(height: 1),
+                        const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _CompactMetric(
+                                label: 'Produksi Bulanan',
+                                value: totalUnits > Decimal.zero
+                                    ? '${CurrencyFormatter.formatDecimal(totalUnits, maxFractionDigits: 0)} unit'
+                                    : 'Belum diisi',
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: _CompactMetric(
+                                label: 'Menu Aktif',
+                                value: '${activeProducts.length} menu',
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        PrimaryButton(
+                          key: const Key('readiness_add_expense_button'),
+                          icon: Icons.add,
+                          label: 'Catat Pengeluaran',
+                          onPressed: () => context.push(AppRoutes.expenseCreate),
+                        ),
+                        const SizedBox(height: 8),
+                        SecondaryButton(
+                          key: const Key('readiness_calculate_button'),
+                          label: 'Hitung HPP & Harga Jual',
+                          onPressed: canCalculate
+                              ? () => context.push(AppRoutes.hppCalculation())
+                              : null,
                         ),
                       ],
                     ),
                   ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              PrimaryButton(
-                key: const Key('readiness_calculate_button'),
-                icon: readiness.ready
-                    ? Icons.calculate_outlined
-                    : Icons.lock_outline,
-                label: readiness.ready
-                    ? 'Data Siap — Hitung HPP'
-                    : 'Hitung HPP Dikunci (Lengkapi Data)',
-                onPressed: readiness.ready
-                    ? () => context.push(AppRoutes.hppCalculation())
-                    : null,
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 14),
-        // Compact capacity mode row (Owner can toggle with confirmation; admin sees badge only)
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: AppColors.line),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const SectionMicroLabel('Mode tarif ABC'),
-                    const SizedBox(height: 5),
-                    StatusBadge.active(
-                      key: const Key('readiness_capacity_mode_badge'),
-                      label: readiness.capacityMode.label,
+                  if (summary.isEmpty) ...[
+                    const SizedBox(height: 12),
+                    Container(
+                      key: const Key('dashboard_empty_period_hint'),
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: AppColors.surface,
+                        borderRadius: BorderRadius.circular(AppRadius.card),
+                        border: Border.all(color: AppColors.line),
+                      ),
+                      child: Text(
+                        'Belum ada pengeluaran untuk ${formatPeriodIndonesian(period)}. '
+                        'Catat pengeluaran aktual bulan ini melalui tombol Catat Pengeluaran di atas.',
+                        style: theme.textTheme.bodySmall,
+                      ),
                     ),
                   ],
-                ),
-              ),
-              if (isOwner)
-                SecondaryButton(
-                  key: const Key('readiness_change_mode_button'),
-                  label: 'Ubah Mode',
-                  expand: false,
-                  isLoading: _isMutating,
-                  onPressed: () =>
-                      _confirmChangeCapacityMode(readiness.capacityMode),
-                ),
-            ],
-          ),
-        ),
-        // US-407 Demo data loader (ONLY on empty workspace)
-        if (readiness.isWorkspaceEmpty) ...[
-          const SizedBox(height: 14),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: AppColors.line),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Ingin mencoba alur aplikasi lebih cepat?',
-                  style: theme.textTheme.titleMedium,
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Workspace masih kosong. Anda dapat memuat data ilustrasi FX-01 '
-                  '(seluruhnya bertanda Estimasi "Data contoh") untuk demo.',
-                  style: theme.textTheme.bodySmall,
-                ),
-                const SizedBox(height: 14),
-                SecondaryButton(
-                  key: const Key('readiness_seed_demo_button'),
-                  label: 'Muat Data Contoh (FX-01)',
-                  isLoading: _isMutating,
-                  onPressed: _confirmSeedDemo,
-                ),
-              ],
-            ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _ShortcutTile(
+                          key: const Key('dashboard_shortcut_volume'),
+                          icon: Icons.local_cafe_outlined,
+                          title: 'Produksi Bulanan',
+                          subtitle: 'Atur jumlah gelas/porsi',
+                          onTap: () =>
+                              context.go('${AppRoutes.abc}?tab=produksi'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _ShortcutTile(
+                          key: const Key('dashboard_shortcut_reports'),
+                          icon: Icons.download_outlined,
+                          title: 'Laporan & Unduh',
+                          subtitle: 'PDF & Excel bulanan',
+                          onTap: () => context.go(AppRoutes.laporan),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 22),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      SectionMicroLabel(
+                        'HPP & margin menu (${menuSnapshots.length})',
+                      ),
+                      if (menuSnapshots.isNotEmpty)
+                        InkWell(
+                          onTap: () => context.go(AppRoutes.laporan),
+                          child: Text(
+                            'Semua →',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: AppColors.accent,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  if (menuSnapshots.isEmpty)
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: AppColors.surface,
+                        borderRadius: BorderRadius.circular(AppRadius.card),
+                        border: Border.all(color: AppColors.line),
+                      ),
+                      child: Text(
+                        'Belum ada riwayat HPP tersimpan untuk ${formatPeriodIndonesian(period)}. '
+                        'Tekan "Hitung HPP & Harga Jual" untuk menghitung menu.',
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    )
+                  else
+                    for (var i = 0; i < menuSnapshots.length; i++)
+                      InkWell(
+                        key: Key('dashboard_menu_${menuSnapshots[i].id}'),
+                        onTap: () => context.push(
+                          AppRoutes.calculationDetail(menuSnapshots[i].id),
+                        ),
+                        child: KeyValueLine(
+                          label: menuSnapshots[i].productName,
+                          subtitle:
+                              'HPP ${CurrencyFormatter.formatRupiah(menuSnapshots[i].unitCost)} · '
+                              'Margin ${CurrencyFormatter.formatDecimal(menuSnapshots[i].actualMarginPct, maxFractionDigits: 1)}%',
+                          value: CurrencyFormatter.formatRupiah(
+                            menuSnapshots[i].suggestedPrice,
+                          ),
+                          trailingDetail:
+                              'Laba ${CurrencyFormatter.formatRupiah(menuSnapshots[i].profitPerUnit)}',
+                          showDivider: i < menuSnapshots.length - 1,
+                        ),
+                      ),
+                  if (origin?.subtleNote != null) ...[
+                    const SizedBox(height: 18),
+                    Text(
+                      origin!.subtleNote!,
+                      key: const Key('dashboard_seed_note'),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        fontSize: 11.5,
+                        color: AppColors.muted,
+                      ),
+                    ),
+                  ],
+                ],
+              );
+            },
           ),
         ],
-        const SizedBox(height: 22),
-        const SectionMicroLabel('Daftar langkah pengisian'),
-        const SizedBox(height: 6),
-        for (var i = 0; i < readiness.steps.length; i++)
-          _ReadinessStepRow(
-            step: readiness.steps[i],
-            showDivider: i < readiness.steps.length - 1,
-            onTap: _routeForStep(readiness.steps[i].key) == null
-                ? null
-                : () => context.go(_routeForStep(readiness.steps[i].key)!),
-          ),
+      ),
+    );
+  }
+}
+
+class _CompactMetric extends StatelessWidget {
+  const _CompactMetric({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: theme.textTheme.bodySmall?.copyWith(fontSize: 11)),
+        const SizedBox(height: 2),
+        Text(
+          value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.titleMedium?.copyWith(fontSize: 14.5),
+        ),
       ],
     );
   }
 }
 
-class _ReadinessStepRow extends StatelessWidget {
-  const _ReadinessStepRow({
-    required this.step,
-    required this.showDivider,
+class _ShortcutTile extends StatelessWidget {
+  const _ShortcutTile({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
     required this.onTap,
   });
 
-  final ReadinessStep step;
-  final bool showDivider;
-  final VoidCallback? onTap;
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final circle = switch (step.status) {
-      ReadinessStepStatus.done => EditorialStatusCircle.done(),
-      ReadinessStepStatus.missing => EditorialStatusCircle.missing(),
-      ReadinessStepStatus.warning => EditorialStatusCircle.warning(),
-    };
-
-    final statusBadge = switch (step.status) {
-      ReadinessStepStatus.done => StatusBadge.ready(label: step.status.label),
-      ReadinessStepStatus.missing =>
-        StatusBadge.missing(label: step.status.label),
-      ReadinessStepStatus.warning =>
-        StatusBadge.estimate(label: step.status.label),
-    };
-
     return InkWell(
-      key: Key('readiness_step_${step.key}'),
       onTap: onTap,
+      borderRadius: BorderRadius.circular(AppRadius.card),
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 13),
+        padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          border: showDivider
-              ? const Border(bottom: BorderSide(color: AppColors.line))
-              : null,
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(AppRadius.card),
+          border: Border.all(color: AppColors.line),
         ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            circle,
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          step.label,
-                          style: theme.textTheme.titleMedium,
-                        ),
-                      ),
-                      if (!step.required) ...[
-                        const SizedBox(width: 6),
-                        Text(
-                          '· Opsional',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            fontSize: 11,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                  const SizedBox(height: 2),
-                  Text(step.detail, style: theme.textTheme.bodySmall),
-                ],
-              ),
+            Icon(icon, size: 19, color: AppColors.accent),
+            const SizedBox(height: 6),
+            Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.titleMedium?.copyWith(fontSize: 13.5),
             ),
-            const SizedBox(width: 10),
-            statusBadge,
-            if (onTap != null) ...[
-              const SizedBox(width: 4),
-              const Icon(
-                Icons.chevron_right,
-                size: 18,
-                color: AppColors.inactive,
-              ),
-            ],
+            const SizedBox(height: 2),
+            Text(
+              subtitle,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodySmall?.copyWith(fontSize: 11),
+            ),
           ],
         ),
       ),

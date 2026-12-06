@@ -7,6 +7,7 @@ import 'package:allamanda_hpp/core/widgets/accent_title.dart';
 import 'package:allamanda_hpp/core/widgets/app_buttons.dart';
 import 'package:allamanda_hpp/core/widgets/bracket_card.dart';
 import 'package:allamanda_hpp/core/widgets/editorial_primitives.dart';
+import 'package:allamanda_hpp/core/widgets/editorial_selector.dart';
 import 'package:allamanda_hpp/core/widgets/state_views.dart';
 import 'package:allamanda_hpp/core/widgets/status_badge.dart';
 import 'package:allamanda_hpp/features/auth/domain/auth_models.dart';
@@ -71,7 +72,8 @@ class _HppCalculationScreenState extends ConsumerState<HppCalculationScreen> {
           const AccentTitle(prefix: 'Hasil ', accentWord: 'HPP'),
           const SizedBox(height: 4),
           Text(
-            'Pilih menu dan bulan. Angka dihitung oleh server; layar ini hanya menampilkannya.',
+            'Pilih menu dan bulan untuk melihat rincian biaya bahan, tenaga kerja, '
+            'dan operasional per produk.',
             style: theme.textTheme.bodySmall,
           ),
           const SizedBox(height: 14),
@@ -148,13 +150,23 @@ class _Body extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        DropdownButtonFormField<String>(
+        EditorialSelectorField<String>(
           key: const Key('hpp_product_selector'),
-          initialValue: product.id,
-          decoration: const InputDecoration(labelText: 'Menu'),
-          items: [
+          value: product.id,
+          labelText: 'Menu',
+          sheetTitle: 'Pilih Menu untuk Dihitung HPP',
+          searchHint: 'Cari menu kopi, non-kopi, atau makanan...',
+          leadingIcon: Icons.restaurant_menu_rounded,
+          options: [
             for (final p in products)
-              DropdownMenuItem(value: p.id, child: Text(p.name)),
+              EditorialOption<String>(
+                value: p.id,
+                label: p.name,
+                subtitle: 'Hasil per batch: ${p.yieldDisplay}',
+                badge: (p.category?.trim().isNotEmpty ?? false)
+                    ? p.category!.trim()
+                    : null,
+              ),
           ],
           onChanged: (value) {
             if (value != null) onProductChanged(value);

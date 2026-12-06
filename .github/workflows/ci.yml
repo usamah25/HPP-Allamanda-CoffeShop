@@ -2,7 +2,7 @@ name: ci
 
 on:
   push:
-    branches: [main, 'phase4/**', 'phase5/**', 'phase6/**']
+    branches: [main, 'phase4/**', 'phase5/**', 'phase6/**', 'phase7/**']
   pull_request:
 
 jobs:
@@ -27,6 +27,8 @@ jobs:
       - run: python3 tools/test_verify_fx02.py
       - run: python3 tools/gen_golden.py && git diff --exit-code
       - run: python3 tools/gen_demo_seed.py && git diff --exit-code
+      - run: python3 tools/gen_demo_oct_nov_2026.py && git diff --exit-code
+      - run: python3 tools/gen_initial_oct_nov_2026.py && git diff --exit-code
       - uses: supabase/setup-cli@v1
       - run: supabase start
       - run: supabase db reset
@@ -34,5 +36,10 @@ jobs:
       - run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/tests/rls_test.sql
       - run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/tests/data_entry_test.sql
       - run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/tests/migration_0006_upgrade_test.sql
+      - run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/tests/migration_0007_0008_upgrade_test.sql
+      - run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/tests/expenses_test.sql
+      - run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/tests/demo_oct_nov_2026_test.sql
+      - run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/tests/unified_seed_and_copy_test.sql
+      - run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/tests/ingredient_purchases_test.sql
       - run: python3 tools/verify_fx02.py --self-test-fx01 --sql-out /tmp/fx02_tool_selftest.sql
       - run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f /tmp/fx02_tool_selftest.sql

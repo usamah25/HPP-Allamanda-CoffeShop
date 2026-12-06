@@ -191,6 +191,7 @@ class _ResourceCostsScreenState extends ConsumerState<ResourceCostsScreen> {
                           AppRoutes.resourceCostEdit(costs[i].id),
                         ),
                         onDelete: () => _confirmDelete(costs[i]),
+                        onViewExpenses: () => context.go(AppRoutes.abc),
                       ),
                   ],
                 );
@@ -210,6 +211,7 @@ class _ResourceCostRow extends StatelessWidget {
     required this.onAllocate,
     required this.onEdit,
     required this.onDelete,
+    required this.onViewExpenses,
   });
 
   final ResourceCost cost;
@@ -217,10 +219,12 @@ class _ResourceCostRow extends StatelessWidget {
   final VoidCallback onAllocate;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
+  final VoidCallback onViewExpenses;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isLocked = cost.isFromExpenseLedger;
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 14),
       decoration: BoxDecoration(
@@ -255,6 +259,14 @@ class _ResourceCostRow extends StatelessWidget {
                   ? StatusBadge.ready(label: 'Teralokasi 100%')
                   : StatusBadge.missing(label: 'Belum dialokasikan'),
               cost.isEstimate ? StatusBadge.estimate() : StatusBadge.actual(),
+              if (isLocked)
+                StatusBadge(
+                  key: Key('cost_ledger_badge_${cost.id}'),
+                  label: 'Dari Pengeluaran',
+                  foregroundColor: AppColors.ink,
+                  backgroundColor: AppColors.surface,
+                  borderColor: AppColors.line,
+                ),
             ],
           ),
           if (cost.allocations.isNotEmpty) ...[
@@ -276,6 +288,13 @@ class _ResourceCostRow extends StatelessWidget {
               style: theme.textTheme.bodySmall,
             ),
           ],
+          if (isLocked) ...[
+            const SizedBox(height: 4),
+            Text(
+              'Nominal tersinkron otomatis dari buku Pengeluaran Operasional.',
+              style: theme.textTheme.bodySmall?.copyWith(fontSize: 11.5),
+            ),
+          ],
           const SizedBox(height: 10),
           Row(
             children: [
@@ -288,25 +307,35 @@ class _ResourceCostRow extends StatelessWidget {
                   onPressed: onAllocate,
                 ),
               ),
-              const SizedBox(width: 4),
-              IconButton(
-                key: Key('cost_edit_${cost.id}'),
-                tooltip: 'Ubah biaya',
-                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-                onPressed: onEdit,
-                icon: const Icon(Icons.edit_outlined, size: 19),
-              ),
-              IconButton(
-                key: Key('cost_delete_${cost.id}'),
-                tooltip: 'Hapus biaya',
-                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-                onPressed: onDelete,
-                icon: const Icon(
-                  Icons.delete_outline,
-                  size: 19,
-                  color: AppColors.danger,
+              if (isLocked) ...[
+                const SizedBox(width: 8),
+                SecondaryButton(
+                  key: Key('cost_view_expenses_${cost.id}'),
+                  label: 'Lihat Transaksi',
+                  expand: false,
+                  onPressed: onViewExpenses,
                 ),
-              ),
+              ] else ...[
+                const SizedBox(width: 4),
+                IconButton(
+                  key: Key('cost_edit_${cost.id}'),
+                  tooltip: 'Ubah biaya',
+                  constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                  onPressed: onEdit,
+                  icon: const Icon(Icons.edit_outlined, size: 19),
+                ),
+                IconButton(
+                  key: Key('cost_delete_${cost.id}'),
+                  tooltip: 'Hapus biaya',
+                  constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                  onPressed: onDelete,
+                  icon: const Icon(
+                    Icons.delete_outline,
+                    size: 19,
+                    color: AppColors.danger,
+                  ),
+                ),
+              ],
             ],
           ),
         ],

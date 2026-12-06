@@ -1,366 +1,324 @@
-import 'package:allamanda_hpp/app.dart';
-import 'package:allamanda_hpp/core/errors/app_failure.dart';
-import 'package:allamanda_hpp/features/auth/data/auth_repository.dart';
-import 'package:allamanda_hpp/features/auth/data/workspace_repository.dart';
+import 'package:allamanda_hpp/core/period/period_provider.dart';
+import 'package:allamanda_hpp/core/theme/app_theme.dart';
+import 'package:allamanda_hpp/features/abc_inputs/data/abc_input_repository.dart';
+import 'package:allamanda_hpp/features/abc_inputs/domain/abc_input_models.dart';
+import 'package:allamanda_hpp/features/abc_inputs/presentation/abc_input_providers.dart';
 import 'package:allamanda_hpp/features/auth/domain/auth_models.dart';
 import 'package:allamanda_hpp/features/auth/presentation/auth_providers.dart';
-import 'package:allamanda_hpp/features/ingredients/data/ingredient_repository.dart';
-import 'package:allamanda_hpp/features/ingredients/domain/ingredient_models.dart';
-import 'package:allamanda_hpp/features/ingredients/presentation/ingredient_providers.dart';
+import 'package:allamanda_hpp/features/expenses/domain/expense_models.dart';
+import 'package:allamanda_hpp/features/expenses/presentation/expense_providers.dart';
+import 'package:allamanda_hpp/features/history/data/calculation_history_repository.dart';
+import 'package:allamanda_hpp/features/history/domain/calculation_history_models.dart';
+import 'package:allamanda_hpp/features/history/presentation/history_providers.dart';
+import 'package:allamanda_hpp/features/pricing/domain/pricing_models.dart';
 import 'package:allamanda_hpp/features/products/data/product_repository.dart';
 import 'package:allamanda_hpp/features/products/domain/product_models.dart';
 import 'package:allamanda_hpp/features/products/presentation/product_providers.dart';
-import 'package:allamanda_hpp/features/readiness/data/readiness_repository.dart';
-import 'package:allamanda_hpp/features/readiness/domain/readiness_models.dart';
 import 'package:allamanda_hpp/features/readiness/presentation/data_readiness_screen.dart';
 import 'package:allamanda_hpp/features/readiness/presentation/readiness_providers.dart';
+import 'package:decimal/decimal.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-class _StubAuthRepo implements AuthRepository {
-  final _user = const AuthUser(id: 'u-1', email: 'owner@allamanda.id');
+import '../../../helpers/stub_readiness_repository.dart';
+import '../../expenses/fake_expense_repository.dart';
+
+class _StubAbcInputRepo implements AbcInputRepository {
+  _StubAbcInputRepo(this.volumes);
+  final List<ProductionVolumeEntry> volumes;
 
   @override
-  AuthUser? get currentUser => _user;
-
-  @override
-  Stream<AuthUser?> authStateChanges() => const Stream.empty();
-
-  @override
-  Future<AuthUser> signInWithPassword({
-    required String email,
-    required String password,
+  Future<List<ActivityCapacityEntry>> listCapacities({
+    required String workspaceId,
+    required DateTime period,
   }) async =>
-      _user;
+      const [];
 
   @override
-  Future<void> signOut() async {}
-}
-
-class _FakeWorkspaceRepo implements WorkspaceRepository {
-  _FakeWorkspaceRepo({required this.role});
-
-  final WorkspaceRole role;
-  CapacityMode mode = CapacityMode.capacity;
-
-  @override
-  Future<List<Workspace>> listMyWorkspaces() async => [
-        Workspace(
-          id: 'ws-1',
-          name: 'Allamanda Kopi Bintaro',
-          role: role,
-          roundingStep: 1,
-          capacityMode: mode,
-          createdAt: DateTime.utc(2026, 11, 29),
-        ),
-      ];
-
-  @override
-  Future<Workspace> createWorkspace({required String name}) =>
+  Future<ActivityCapacityEntry> upsertCapacity({
+    required String workspaceId,
+    required DateTime period,
+    required ActivityCapacityInput input,
+  }) =>
       throw UnimplementedError();
 
   @override
-  Future<Workspace> updateCapacityMode({
-    required String workspaceId,
-    required CapacityMode capacityMode,
-  }) async {
-    mode = capacityMode;
-    return (await listMyWorkspaces()).first;
-  }
-
-  @override
-  Future<Workspace> updateRoundingStep({
-    required String workspaceId,
-    required int roundingStep,
-  }) async =>
-      (await listMyWorkspaces()).first;
-}
-
-class _FakeReadinessRepo implements ReadinessRepository {
-  _FakeReadinessRepo({
-    required _FakeWorkspaceRepo workspaceRepo,
-    this.seeded = false,
-    this.loadError,
-  }) : _workspaceRepo = workspaceRepo;
-
-  final _FakeWorkspaceRepo _workspaceRepo;
-  bool seeded;
-  AppFailure? loadError;
-  int seedCalls = 0;
-
-  @override
-  Future<DataReadiness> getDataReadiness({
-    required String workspaceId,
-    required DateTime period,
-  }) async {
-    if (loadError != null) throw loadError!;
-    final mode = _workspaceRepo.mode;
-    if (!seeded) {
-      return DataReadiness(
-        ready: false,
-        period: period,
-        capacityMode: mode,
-        estimateInputs: 0,
-        totalInputs: 0,
-        missingSourceNotes: 0,
-        steps: [
-          const ReadinessStep(
-            key: 'bahan',
-            label: 'Bahan baku',
-            required: true,
-            status: ReadinessStepStatus.missing,
-            detail: '0 bahan',
-          ),
-          const ReadinessStep(
-            key: 'menu',
-            label: 'Menu',
-            required: true,
-            status: ReadinessStepStatus.missing,
-            detail: '0 menu aktif',
-          ),
-          const ReadinessStep(
-            key: 'aktivitas',
-            label: 'Aktivitas dan cost driver',
-            required: true,
-            status: ReadinessStepStatus.missing,
-            detail: '0 aktivitas',
-          ),
-          const ReadinessStep(
-            key: 'sumber_daya',
-            label: 'Biaya sumber daya bulan ini',
-            required: true,
-            status: ReadinessStepStatus.missing,
-            detail: '0 biaya',
-          ),
-          const ReadinessStep(
-            key: 'kualitas',
-            label: 'Kualitas data',
-            required: false,
-            status: ReadinessStepStatus.warning,
-            detail: 'Belum ada data masukan',
-          ),
-        ],
-      );
-    }
-
-    return DataReadiness(
-      ready: true,
-      period: period,
-      capacityMode: mode,
-      estimateInputs: 29,
-      totalInputs: 29,
-      missingSourceNotes: 0,
-      steps: [
-        const ReadinessStep(
-          key: 'bahan',
-          label: 'Bahan baku',
-          required: true,
-          status: ReadinessStepStatus.done,
-          detail: '6 bahan',
-        ),
-        const ReadinessStep(
-          key: 'menu',
-          label: 'Menu',
-          required: true,
-          status: ReadinessStepStatus.done,
-          detail: '3 menu aktif',
-        ),
-        const ReadinessStep(
-          key: 'kualitas',
-          label: 'Kualitas data',
-          required: false,
-          status: ReadinessStepStatus.warning,
-          detail: '29 dari 29 masukan berstatus estimasi; 0 tanpa catatan sumber',
-        ),
-      ],
-    );
-  }
-
-  @override
-  Future<void> seedDemoData({
-    required String workspaceId,
-    required DateTime period,
-  }) async {
-    seedCalls++;
-    seeded = true;
-  }
-}
-
-class _StubIngredientRepo implements IngredientRepository {
-  @override
-  Future<List<IngredientCategory>> listCategories({required String workspaceId}) async =>
-      const [];
-
-  @override
-  Future<List<Ingredient>> listIngredients({
-    required String workspaceId,
-    bool includeArchived = true,
+  Future<List<ProductActivityUsageEntry>> listUsagesForProduct({
+    required String productId,
   }) async =>
       const [];
 
   @override
-  dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();
+  Future<ProductActivityUsageEntry> upsertUsage({
+    required String workspaceId,
+    required ProductActivityUsageInput input,
+  }) =>
+      throw UnimplementedError();
+
+  @override
+  Future<List<ProductionVolumeEntry>> listVolumes({
+    required String workspaceId,
+    required DateTime period,
+  }) async =>
+      volumes;
+
+  @override
+  Future<ProductionVolumeEntry> upsertVolume({
+    required String workspaceId,
+    required DateTime period,
+    required ProductionVolumeInput input,
+  }) =>
+      throw UnimplementedError();
 }
 
 class _StubProductRepo implements ProductRepository {
+  _StubProductRepo(this.items);
+  final List<Product> items;
+
   @override
   Future<List<Product>> listProducts({required String workspaceId}) async =>
-      const [];
+      items;
 
   @override
-  dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();
+  Future<Product> getProduct({required String id}) async =>
+      items.firstWhere((p) => p.id == id);
+
+  @override
+  Future<bool> hasCalculationHistory({required String productId}) async => false;
+
+  @override
+  Future<ProductSaveResult> createProduct({
+    required String workspaceId,
+    required ProductInput input,
+    Uint8List? rawPhotoBytes,
+  }) =>
+      throw UnimplementedError();
+
+  @override
+  Future<ProductSaveResult> updateProduct({
+    required String id,
+    required ProductInput input,
+    Uint8List? rawPhotoBytes,
+    bool removePhoto = false,
+  }) =>
+      throw UnimplementedError();
+
+  @override
+  Future<Product> setActive({
+    required String id,
+    required bool isActive,
+  }) =>
+      throw UnimplementedError();
+
+  @override
+  Future<void> deleteProduct({required String id}) async {}
+
+  @override
+  Future<String> getSignedPhotoUrl({required String photoPath}) async => '';
 }
 
+class _StubHistoryRepo implements CalculationHistoryRepository {
+  _StubHistoryRepo(this.items);
+  final List<CalculationRecord> items;
+
+  @override
+  Future<List<CalculationRecord>> listCalculations({
+    required String workspaceId,
+    DateTime? period,
+    String? productId,
+    int limit = 200,
+  }) async =>
+      items;
+
+  @override
+  Future<CalculationRecord> getCalculation({required String id}) async =>
+      items.firstWhere((e) => e.id == id);
+
+  @override
+  Future<String> saveCalculation({
+    required String productId,
+    required DateTime period,
+    required PricingMethod method,
+    required Decimal percent,
+  }) async =>
+      'id';
+}
+
+class _FixedPeriod extends SelectedPeriodController {
+  _FixedPeriod(this._value);
+  final DateTime _value;
+
+  @override
+  DateTime build() => _value;
+}
+
+final _mainWs = Workspace(
+  id: 'ws-main',
+  name: 'Allamanda Kopi Bintaro',
+  role: WorkspaceRole.owner,
+  roundingStep: 500,
+  capacityMode: CapacityMode.capacity,
+  createdAt: DateTime(2026, 10, 1),
+  isDemo: false,
+);
+
 void main() {
-  Widget buildApp({
-    required _FakeWorkspaceRepo wsRepo,
-    required _FakeReadinessRepo readinessRepo,
-  }) {
-    return ProviderScope(
-      overrides: [
-        authRepositoryProvider.overrideWithValue(_StubAuthRepo()),
-        workspaceRepositoryProvider.overrideWithValue(wsRepo),
-        readinessRepositoryProvider.overrideWithValue(readinessRepo),
-        ingredientRepositoryProvider.overrideWithValue(_StubIngredientRepo()),
-        productRepositoryProvider.overrideWithValue(_StubProductRepo()),
-      ],
-      child: const AllamandaApp(useGoogleFonts: false),
-    );
-  }
-
-  group('Data Readiness & Demo Loader UI (US-406, US-407)', () {
-    testWidgets(
-      'empty workspace locks Hitung HPP, shows Muat Data Contoh FX-01, and unlocks after seeding',
-      (tester) async {
-        final wsRepo = _FakeWorkspaceRepo(role: WorkspaceRole.owner);
-        final readinessRepo = _FakeReadinessRepo(workspaceRepo: wsRepo);
-
-        await tester.pumpWidget(
-          buildApp(wsRepo: wsRepo, readinessRepo: readinessRepo),
-        );
-        await tester.pumpAndSettle();
-
-        expect(find.text('Hitung HPP masih dikunci'), findsOneWidget);
-        final calcBtn = tester.widget<ElevatedButton>(
-          find.descendant(
-            of: find.byKey(const Key('readiness_calculate_button')),
-            matching: find.byType(ElevatedButton),
-          ),
-        );
-        expect(calcBtn.onPressed, isNull);
-
-        // Demo loader button visible on empty workspace
-        final scroll = find
-            .descendant(
-              of: find.byType(DataReadinessScreen),
-              matching: find.byType(Scrollable),
-            )
-            .first;
-        await tester.scrollUntilVisible(
-          find.byKey(const Key('readiness_seed_demo_button')),
-          150,
-          scrollable: scroll,
-        );
-        await tester.ensureVisible(
-          find.byKey(const Key('readiness_seed_demo_button')),
-        );
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Muat Data Contoh (FX-01)'));
-        await tester.pumpAndSettle();
-        expect(find.text('Muat data contoh FX-01?'), findsOneWidget);
-
-        await tester.tap(find.byKey(const Key('readiness_seed_confirm_button')));
-        await tester.pumpAndSettle();
-
-        expect(readinessRepo.seedCalls, 1);
-        expect(find.text('Data siap untuk Hitung HPP'), findsOneWidget);
-        expect(
-          find.textContaining('29 dari 29 masukan berstatus estimasi'),
-          findsWidgets,
-        );
-        // Demo loader disappears once workspace is non-empty
-        expect(
-          find.byKey(const Key('readiness_seed_demo_button')),
-          findsNothing,
-        );
-      },
-    );
-
-    testWidgets(
-      'owner can toggle capacity_mode with immutable-history warning',
-      (tester) async {
-        final ownerWs = _FakeWorkspaceRepo(role: WorkspaceRole.owner);
-        final ownerReadiness = _FakeReadinessRepo(
-          workspaceRepo: ownerWs,
-          seeded: true,
-        );
-
-        await tester.pumpWidget(
-          buildApp(wsRepo: ownerWs, readinessRepo: ownerReadiness),
-        );
-        await tester.pumpAndSettle();
-
-        expect(find.byKey(const Key('readiness_change_mode_button')), findsOneWidget);
-        expect(find.text('Kapasitas Normal'), findsOneWidget);
-
-        await tester.tap(find.byKey(const Key('readiness_change_mode_button')));
-        await tester.pumpAndSettle();
-        expect(
-          find.textContaining('riwayat perhitungan HPP yang sudah tersimpan tidak akan berubah'),
-          findsOneWidget,
-        );
-
-        await tester.tap(find.byKey(const Key('readiness_mode_confirm_button')));
-        await tester.pumpAndSettle();
-        expect(ownerWs.mode, CapacityMode.absorbAll);
-        expect(find.text('Serap Semua Biaya'), findsOneWidget);
-      },
-    );
-
-    testWidgets(
-      'non-owner (admin) sees capacity_mode badge only without toggle button',
-      (tester) async {
-        final adminWs = _FakeWorkspaceRepo(role: WorkspaceRole.admin);
-        final adminReadiness = _FakeReadinessRepo(
-          workspaceRepo: adminWs,
-          seeded: true,
-        );
-        await tester.pumpWidget(
-          buildApp(wsRepo: adminWs, readinessRepo: adminReadiness),
-        );
-        await tester.pumpAndSettle();
-
-        expect(find.byKey(const Key('readiness_change_mode_button')), findsNothing);
-        expect(find.byKey(const Key('readiness_capacity_mode_badge')), findsOneWidget);
-      },
-    );
-
-    testWidgets('shows retryable Indonesian error view when data_readiness RPC fails', (
-      tester,
-    ) async {
-      final wsRepo = _FakeWorkspaceRepo(role: WorkspaceRole.owner);
-      final readinessRepo = _FakeReadinessRepo(
-        workspaceRepo: wsRepo,
-        loadError: const NetworkFailure(
-          message: 'Tidak dapat terhubung ke server.',
-          actionHint: 'Periksa koneksi internet Anda lalu coba lagi.',
+  testWidgets('Beranda dashboard shows clean summary, menu HPP list, subtle seed note, and zero demo/ABC jargon', (
+    tester,
+  ) async {
+    final expenseRepo = FakeExpenseRepository(
+      categories: const [
+        ExpenseCategory(
+          id: 'c-gaji',
+          workspaceId: 'ws-main',
+          name: 'Gaji Barista',
+          defaultClassification: ExpenseClassification.abcLabor,
         ),
-      );
+      ],
+      expenses: [
+        ExpenseRecord(
+          id: 'e-nov-1',
+          workspaceId: 'ws-main',
+          categoryId: 'c-gaji',
+          categoryName: 'Gaji Barista',
+          name: 'Gaji Nov',
+          classification: ExpenseClassification.abcLabor,
+          amount: Decimal.fromInt(8850000),
+          transactionDate: DateTime(2026, 11, 25),
+          period: DateTime(2026, 11, 1),
+          paymentMethod: PaymentMethod.bankTransfer,
+          isEstimate: true,
+          sourceType: RecordSourceType.seedSimulation,
+        ),
+      ],
+    );
 
-      await tester.pumpWidget(
-        buildApp(wsRepo: wsRepo, readinessRepo: readinessRepo),
-      );
-      await tester.pumpAndSettle();
+    final products = [
+      Product(
+        id: 'p-1',
+        workspaceId: 'ws-main',
+        name: 'Es Kopi Gula Aren',
+        isActive: true,
+        yieldQty: Decimal.one,
+        yieldLabel: 'gelas',
+        createdAt: DateTime(2026, 10, 1),
+      ),
+    ];
 
-      expect(find.text('Tidak dapat terhubung ke server.'), findsOneWidget);
-      expect(find.text('Coba lagi'), findsOneWidget);
+    final snapshots = [
+      CalculationRecord(
+        id: 'calc-1',
+        workspaceId: 'ws-main',
+        productId: 'p-1',
+        productName: 'Es Kopi Gula Aren',
+        period: DateTime(2026, 11, 1),
+        calculatedAt: DateTime(2026, 11, 30),
+        createdBy: 'owner',
+        yieldQty: Decimal.one,
+        materialCost: Decimal.fromInt(10000),
+        laborCost: Decimal.fromInt(2000),
+        overheadCost: Decimal.fromInt(2440),
+        totalCost: Decimal.fromInt(14440),
+        unitCost: Decimal.fromInt(14440),
+        capacityMode: CapacityMode.capacity,
+        pricingMethod: PricingMethod.margin,
+        pricingPercent: Decimal.fromInt(50),
+        suggestedPrice: Decimal.fromInt(29000),
+        formulaVersion: 1,
+        ingredients: const [],
+        activities: const [],
+        warnings: const [],
+      ),
+    ];
 
-      // Clearing error & retrying recovers cleanly
-      readinessRepo.loadError = null;
-      await tester.tap(find.text('Coba lagi'));
-      await tester.pumpAndSettle();
-      expect(find.text('Hitung HPP masih dikunci'), findsOneWidget);
-    });
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          activeWorkspaceProvider.overrideWithValue(_mainWs),
+          selectedPeriodProvider.overrideWith(
+            () => _FixedPeriod(DateTime(2026, 11, 1)),
+          ),
+          readinessRepositoryProvider.overrideWithValue(StubReadinessRepository()),
+          expenseRepositoryProvider.overrideWithValue(expenseRepo),
+          productRepositoryProvider.overrideWithValue(_StubProductRepo(products)),
+          abcInputRepositoryProvider.overrideWithValue(
+            _StubAbcInputRepo([
+              ProductionVolumeEntry(
+                workspaceId: 'ws-main',
+                productId: 'p-1',
+                period: DateTime(2026, 11, 1),
+                unitsProduced: Decimal.fromInt(1520),
+                isEstimate: true,
+              ),
+            ]),
+          ),
+          calculationHistoryRepositoryProvider
+              .overrideWithValue(_StubHistoryRepo(snapshots)),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.light(useGoogleFonts: false),
+          home: const Scaffold(body: DataReadinessScreen()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('dashboard_hero_card')), findsOneWidget);
+    expect(find.text('Rp8.850.000'), findsOneWidget);
+    expect(find.text('1.520 unit'), findsOneWidget);
+    expect(find.text('Catat Pengeluaran'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.text('Es Kopi Gula Aren'),
+      200,
+    );
+    expect(find.text('Es Kopi Gula Aren'), findsOneWidget);
+    expect(find.text('Rp29.000'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('dashboard_seed_note')),
+      200,
+    );
+    expect(find.byKey(const Key('dashboard_seed_note')), findsOneWidget);
+
+    // Zero demo reset / switcher buttons and zero ABC jargon
+    expect(find.textContaining('DEMO'), findsNothing);
+    expect(find.textContaining('Cost Driver'), findsNothing);
+    expect(find.textContaining('Cost Pool'), findsNothing);
+    expect(find.textContaining('Reset'), findsNothing);
+  });
+
+  testWidgets('Empty future month (Dec 2026) encourages actual entry with NO Salin Bulan Lalu or seed note', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          activeWorkspaceProvider.overrideWithValue(_mainWs),
+          selectedPeriodProvider.overrideWith(
+            () => _FixedPeriod(DateTime(2026, 12, 1)),
+          ),
+          readinessRepositoryProvider.overrideWithValue(StubReadinessRepository()),
+          expenseRepositoryProvider.overrideWithValue(FakeExpenseRepository()),
+          productRepositoryProvider.overrideWithValue(_StubProductRepo(const [])),
+          abcInputRepositoryProvider.overrideWithValue(_StubAbcInputRepo(const [])),
+          calculationHistoryRepositoryProvider
+              .overrideWithValue(_StubHistoryRepo(const [])),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.light(useGoogleFonts: false),
+          home: const Scaffold(body: DataReadinessScreen()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('dashboard_empty_period_hint')), findsOneWidget);
+    expect(find.byKey(const Key('readiness_add_expense_button')), findsOneWidget);
+    expect(find.textContaining('Salin'), findsNothing);
+    expect(find.byKey(const Key('dashboard_copy_prev_btn')), findsNothing);
+    expect(find.byKey(const Key('dashboard_seed_note')), findsNothing);
   });
 }

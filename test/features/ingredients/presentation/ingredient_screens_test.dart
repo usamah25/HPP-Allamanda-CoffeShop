@@ -304,10 +304,17 @@ void main() {
           findsOneWidget,
         );
 
-        // Switch to Aktual without source_note -> form must reject
+        // Expand optional accuracy panel, then switch to Aktual without source_note -> form must reject
         final formScrollable = find.byType(Scrollable).last;
         await tester.scrollUntilVisible(
-          find.byKey(const Key('ingredient_submit_button')),
+          find.byKey(const Key('ingredient_more_options_tile')),
+          200,
+          scrollable: formScrollable,
+        );
+        await tester.tap(find.byKey(const Key('ingredient_more_options_tile')));
+        await tester.pumpAndSettle();
+        await tester.scrollUntilVisible(
+          find.byKey(const Key('ingredient_status_actual')),
           200,
           scrollable: formScrollable,
         );

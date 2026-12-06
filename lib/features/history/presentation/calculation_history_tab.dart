@@ -4,6 +4,7 @@ import 'package:allamanda_hpp/core/period/period_provider.dart';
 import 'package:allamanda_hpp/core/router/app_router.dart';
 import 'package:allamanda_hpp/core/theme/app_colors.dart';
 import 'package:allamanda_hpp/core/widgets/editorial_primitives.dart';
+import 'package:allamanda_hpp/core/widgets/editorial_selector.dart';
 import 'package:allamanda_hpp/core/widgets/state_views.dart';
 import 'package:allamanda_hpp/core/widgets/status_badge.dart';
 import 'package:allamanda_hpp/features/history/domain/calculation_history_models.dart';
@@ -151,21 +152,23 @@ class _CalculationHistoryTabState extends ConsumerState<CalculationHistoryTab> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   if (productOptions.length > 1) ...[
-                    DropdownButtonFormField<String?>(
+                    EditorialSelectorField<String?>(
                       key: const Key('history_product_filter'),
-                      initialValue: effectiveFilter,
-                      decoration: const InputDecoration(
-                        labelText: 'Filter Menu',
-                      ),
-                      items: [
-                        const DropdownMenuItem<String?>(
+                      value: effectiveFilter,
+                      labelText: 'Filter Menu',
+                      sheetTitle: 'Filter Riwayat HPP per Menu',
+                      leadingIcon: Icons.tune_rounded,
+                      searchHint: 'Cari nama menu...',
+                      compact: true,
+                      options: [
+                        const EditorialOption<String?>(
                           value: null,
-                          child: Text('Semua menu'),
+                          label: 'Semua menu',
                         ),
                         for (final entry in productOptions.entries)
-                          DropdownMenuItem<String?>(
+                          EditorialOption<String?>(
                             value: entry.key,
-                            child: Text(entry.value),
+                            label: entry.value,
                           ),
                       ],
                       onChanged: (value) =>

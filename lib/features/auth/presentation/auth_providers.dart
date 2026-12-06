@@ -52,7 +52,7 @@ class AuthController extends AsyncNotifier<void> {
   }
 }
 
-/// Loads workspaces for the authenticated user and supports first-run creation (US-202).
+/// Loads the primary business workspace for the authenticated user.
 final myWorkspacesProvider =
     AsyncNotifierProvider<MyWorkspacesController, List<Workspace>>(
   MyWorkspacesController.new,
@@ -116,7 +116,7 @@ class MyWorkspacesController extends AsyncNotifier<List<Workspace>> {
   }
 }
 
-/// Currently active workspace (first workspace in the user's memberships).
+/// Single primary business workspace (no separate demo workspace switcher).
 final activeWorkspaceProvider = Provider<Workspace?>((ref) {
   final workspaces = ref.watch(myWorkspacesProvider).asData?.value;
   if (workspaces == null || workspaces.isEmpty) return null;

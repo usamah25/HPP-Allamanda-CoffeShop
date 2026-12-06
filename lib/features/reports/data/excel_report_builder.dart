@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:allamanda_hpp/core/period/period_provider.dart';
+import 'package:allamanda_hpp/features/expenses/domain/expense_models.dart';
 import 'package:allamanda_hpp/features/history/domain/calculation_history_models.dart';
 import 'package:allamanda_hpp/features/reconciliation/domain/reconciliation_models.dart';
 import 'package:decimal/decimal.dart';
@@ -12,12 +13,16 @@ import 'package:excel/excel.dart';
 /// NEVER calls `excel.save()`, so file saving/sharing works consistently across
 /// Android (`share_plus`) and Chrome Web (`package:web` Blob download).
 abstract final class ExcelReportBuilder {
-  /// Builds a 3-sheet `.xlsx` Period Report (`Ringkasan`, `Riwayat_HPP`, `Rekonsiliasi`).
+  /// Builds a structured `.xlsx` Period Report (`Ringkasan`, `Riwayat_HPP`, `Rekonsiliasi`,
+  /// and optional `Pengeluaran` when operational expenses are supplied).
   static Uint8List buildPeriodReportExcel({
     required String workspaceName,
     required DateTime period,
     required List<CalculationRecord> snapshots,
     PeriodReconciliation? reconciliation,
+    ExpensePeriodSummary? expenseSummary,
+    List<ExpenseRecord> expenses = const [],
+    FullCostReconciliation? fullReconciliation,
     String dataStatusLabel = 'Data Aktual',
     DateTime? generatedAt,
   }) {
@@ -40,6 +45,22 @@ abstract final class ExcelReportBuilder {
       summary.appendRow([TextCellValue('Biaya Terserap Menu (Rp)'), _numCell(reconciliation.absorbedTotal)]);
       summary.appendRow([TextCellValue('Kapasitas Menganggur (Rp)'), _numCell(reconciliation.unusedTotal)]);
       summary.appendRow([TextCellValue('Persentase Menganggur (%)'), _numCell(reconciliation.unusedPercentOfPool)]);
+    }
+    if (expenseSummary != null && !expenseSummary.isEmpty) {
+      summary.appendRow([TextCellValue('Jumlah Transaksi Pengeluaran'), IntCellValue(expenseSummary.transactionCount)]);
+      summary.appendRow([TextCellValue('Total Pengeluaran Periode (Rp)'), _numCell(expenseSummary.totalAll)]);
+      summary.appendRow([TextCellValue('Pengeluaran Kas (Rp)'), _numCell(expenseSummary.totalCash)]);
+      summary.appendRow([TextCellValue('Pengeluaran Non-Kas (Rp)'), _numCell(expenseSummary.totalNonCash)]);
+      summary.appendRow([TextCellValue('Belanja Bahan Baku & Kemasan (Rp)'), _numCell(expenseSummary.directMaterialTotal)]);
+      summary.appendRow([TextCellValue('Gaji & Tenaga Kerja HPP (Rp)'), _numCell(expenseSummary.abcLaborTotal)]);
+      summary.appendRow([TextCellValue('Operasional Produksi HPP (Rp)'), _numCell(expenseSummary.abcOverheadTotal)]);
+      summary.appendRow([TextCellValue('Biaya Usaha Non-HPP (Rp)'), _numCell(expenseSummary.periodExpenseTotal)]);
+      summary.appendRow([TextCellValue('Biaya Tak Terduga (Rp)'), _numCell(expenseSummary.unexpectedExpenseTotal)]);
+    }
+    if (fullReconciliation != null) {
+      summary.appendRow([TextCellValue('Selisih Sinkronisasi ABC (Rp)'), _numCell(fullReconciliation.syncGap)]);
+      summary.appendRow([TextCellValue('Konsumsi Teoritis Resep (Rp)'), _numCell(fullReconciliation.theoreticalRecipeMaterial)]);
+      summary.appendRow([TextCellValue('Selisih Belanja vs Resep (Rp)'), _numCell(fullReconciliation.materialPurchaseVariance)]);
     }
 
     // Sheet 2: Riwayat_HPP
@@ -110,6 +131,40 @@ abstract final class ExcelReportBuilder {
           a.rate == null ? TextCellValue('') : _numCell(a.rate!),
           _numCell(a.absorbed),
           _numCell(a.unused),
+        ]);
+      }
+    }
+
+    // Sheet 4: Pengeluaran (added whenever operational expenses or non-empty summary are supplied)
+    if (expenses.isNotEmpty ||
+        (expenseSummary != null && !expenseSummary.isEmpty)) {
+      final expSheet = excel['Pengeluaran'];
+      expSheet.appendRow([
+        TextCellValue('Tanggal'),
+        TextCellValue('Bulan'),
+        TextCellValue('Keterangan'),
+        TextCellValue('Kategori'),
+        TextCellValue('Kelompok Biaya'),
+        TextCellValue('Masuk HPP'),
+        TextCellValue('Cara Bayar'),
+        TextCellValue('Nominal (Rp)'),
+        TextCellValue('Status'),
+        TextCellValue('Asal Data'),
+        TextCellValue('Catatan'),
+      ]);
+      for (final e in expenses) {
+        expSheet.appendRow([
+          TextCellValue(formatDateSql(e.transactionDate)),
+          TextCellValue(formatPeriodSql(e.period)),
+          TextCellValue(e.name),
+          TextCellValue(e.categoryName ?? ''),
+          TextCellValue(e.classification.label),
+          TextCellValue(e.classification.isAbcEligible ? 'Ya' : 'Tidak'),
+          TextCellValue(e.paymentMethod.label),
+          _numCell(e.amount),
+          TextCellValue(e.isEstimate ? 'Perkiraan' : 'Aktual'),
+          TextCellValue(e.sourceType.label),
+          TextCellValue(e.notes ?? ''),
         ]);
       }
     }

@@ -285,6 +285,17 @@ void main() {
           find.byKey(const Key('product_category_field')),
           'Kopi Susu',
         );
+        final formScroll = find
+            .descendant(
+              of: find.byType(ProductFormScreen),
+              matching: find.byType(Scrollable),
+            )
+            .first;
+        await tester.scrollUntilVisible(
+          find.byKey(const Key('product_yield_qty_field')),
+          150,
+          scrollable: formScroll,
+        );
         await tester.enterText(
           find.byKey(const Key('product_yield_qty_field')),
           '10',
@@ -294,17 +305,17 @@ void main() {
           'botol',
         );
 
-        final formScroll = find
-            .descendant(
-              of: find.byType(ProductFormScreen),
-              matching: find.byType(Scrollable),
-            )
-            .first;
+        FocusManager.instance.primaryFocus?.unfocus();
+        await tester.pumpAndSettle();
         await tester.scrollUntilVisible(
           find.byKey(const Key('product_submit_button')),
-          200,
+          120,
           scrollable: formScroll,
         );
+        await tester.ensureVisible(
+          find.byKey(const Key('product_submit_button')),
+        );
+        await tester.pump();
         await tester.tap(find.byKey(const Key('product_submit_button')));
         await tester.pumpAndSettle();
 
@@ -479,6 +490,70 @@ void main() {
 
         // Matcha Latte is cleanly visible in catalog without corruption
         expect(find.text('Matcha Latte'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'supports Kopi, Non-Kopi, and Makanan (Cireng) with baseline chips and category filter',
+      (tester) async {
+        final fakeRepo = _FakeProductRepository(
+          initialProducts: [
+            Product(
+              id: 'p-kopi',
+              workspaceId: 'ws-1',
+              name: 'Es Kopi Gula Aren',
+              category: 'Kopi',
+              isActive: true,
+              yieldQty: Decimal.one,
+              yieldLabel: 'gelas',
+              createdAt: DateTime(2026, 10, 1),
+            ),
+            Product(
+              id: 'p-nonkopi',
+              workspaceId: 'ws-1',
+              name: 'Iced Matcha Latte',
+              category: 'Non-Kopi',
+              isActive: true,
+              yieldQty: Decimal.one,
+              yieldLabel: 'gelas',
+              createdAt: DateTime(2026, 10, 1),
+            ),
+            Product(
+              id: 'p-cireng',
+              workspaceId: 'ws-1',
+              name: 'Cireng Bumbu Rujak',
+              category: 'Makanan',
+              isActive: true,
+              yieldQty: Decimal.one,
+              yieldLabel: 'porsi',
+              createdAt: DateTime(2026, 10, 1),
+            ),
+          ],
+        );
+
+        await tester.pumpWidget(buildApp(fakeRepo));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('nav_tab_resep')));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Es Kopi Gula Aren'), findsOneWidget);
+        expect(find.text('Iced Matcha Latte'), findsOneWidget);
+        expect(find.text('Cireng Bumbu Rujak'), findsOneWidget);
+
+        // Filter to Makanan shows only Cireng Bumbu Rujak
+        await tester.tap(find.byKey(const Key('products_cat_filter_Makanan')));
+        await tester.pumpAndSettle();
+        expect(find.text('Cireng Bumbu Rujak'), findsOneWidget);
+        expect(find.text('Es Kopi Gula Aren'), findsNothing);
+        expect(find.text('Iced Matcha Latte'), findsNothing);
+
+        // Open Add Menu -> baseline chips (Kopi, Non-Kopi, Makanan) are available
+        await tester.tap(find.byKey(const Key('products_add_button')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('product_category_chip_Kopi')), findsOneWidget);
+        expect(find.byKey(const Key('product_category_chip_Non-Kopi')), findsOneWidget);
+        expect(find.byKey(const Key('product_category_chip_Makanan')), findsOneWidget);
       },
     );
   });

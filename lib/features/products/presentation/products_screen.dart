@@ -35,6 +35,7 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
   final _searchController = TextEditingController();
   String _searchQuery = '';
   _ProductStatusFilter _statusFilter = _ProductStatusFilter.active;
+  String? _selectedCategory;
 
   @override
   void dispose() {
@@ -55,7 +56,7 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
           const AccentTitle(prefix: 'Daftar ', accentWord: 'Menu'),
           const SizedBox(height: AppSpacing.xs),
           Text(
-            'Kelola katalog produk/menu beserta hasil per batch dan foto opsional.',
+            'Kelola seluruh menu kopi, non-kopi, maupun makanan beserta resep dan hasil per batch.',
             style: Theme.of(context).textTheme.bodySmall,
           ),
           const SizedBox(height: AppSpacing.md),
@@ -131,6 +132,23 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
                 );
               }
 
+              final distinctCategories = <String>[];
+              final seenCat = <String>{};
+              for (final item in items) {
+                final c = item.category?.trim();
+                if (c != null && c.isNotEmpty && seenCat.add(c.toLowerCase())) {
+                  distinctCategories.add(c);
+                }
+              }
+              final activeCatFilter = _selectedCategory != null &&
+                      distinctCategories.any(
+                        (c) =>
+                            c.toLowerCase() ==
+                            _selectedCategory!.toLowerCase(),
+                      )
+                  ? _selectedCategory
+                  : null;
+
               final filtered = items.where((item) {
                 switch (_statusFilter) {
                   case _ProductStatusFilter.active:
@@ -139,6 +157,11 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
                     if (item.isActive) return false;
                   case _ProductStatusFilter.all:
                     break;
+                }
+                if (activeCatFilter != null &&
+                    (item.category?.trim().toLowerCase() ?? '') !=
+                        activeCatFilter.toLowerCase()) {
+                  return false;
                 }
                 if (_searchQuery.isNotEmpty) {
                   final matchesName =
@@ -151,17 +174,61 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
                 return true;
               }).toList(growable: false);
 
+              final categoryBar = distinctCategories.length > 1
+                  ? Padding(
+                      padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            _StatusFilterChip(
+                              key: const Key('products_cat_filter_all'),
+                              label: 'Semua kategori',
+                              selected: activeCatFilter == null,
+                              onTap: () =>
+                                  setState(() => _selectedCategory = null),
+                            ),
+                            for (final cat in distinctCategories) ...[
+                              const SizedBox(width: AppSpacing.sm),
+                              _StatusFilterChip(
+                                key: Key('products_cat_filter_$cat'),
+                                label: cat,
+                                selected: activeCatFilter?.toLowerCase() ==
+                                    cat.toLowerCase(),
+                                onTap: () => setState(() {
+                                  _selectedCategory =
+                                      activeCatFilter?.toLowerCase() ==
+                                              cat.toLowerCase()
+                                          ? null
+                                          : cat;
+                                }),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    )
+                  : const SizedBox.shrink();
+
               if (filtered.isEmpty) {
-                return const AppEmptyView(
-                  icon: Icons.filter_list_off_outlined,
-                  title: 'Tidak ada menu yang cocok',
-                  description:
-                      'Ubah kata kunci pencarian atau pilih filter status lain.',
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    categoryBar,
+                    const AppEmptyView(
+                      icon: Icons.filter_list_off_outlined,
+                      title: 'Tidak ada menu yang cocok',
+                      description:
+                          'Ubah kata kunci pencarian atau pilih filter lain.',
+                    ),
+                  ],
                 );
               }
 
               return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  categoryBar,
                   for (var i = 0; i < filtered.length; i++)
                     _ProductRow(
                       product: filtered[i],

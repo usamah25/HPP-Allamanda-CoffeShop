@@ -5,6 +5,7 @@ import 'package:allamanda_hpp/core/router/app_router.dart';
 import 'package:allamanda_hpp/core/theme/app_colors.dart';
 import 'package:allamanda_hpp/core/widgets/bracket_card.dart';
 import 'package:allamanda_hpp/core/widgets/editorial_primitives.dart';
+import 'package:allamanda_hpp/core/widgets/editorial_selector.dart';
 import 'package:allamanda_hpp/core/widgets/state_views.dart';
 import 'package:allamanda_hpp/core/widgets/status_badge.dart';
 import 'package:allamanda_hpp/features/history/domain/calculation_history_models.dart';
@@ -162,17 +163,19 @@ class _CostTrendsTabState extends ConsumerState<CostTrendsTab> {
                     )
                   else ...[
                     if (trends.length > 1) ...[
-                      DropdownButtonFormField<String>(
+                      EditorialSelectorField<String>(
                         key: const Key('trend_product_selector'),
-                        initialValue: selectedSeries.productGroupKey,
-                        decoration: const InputDecoration(
-                          labelText: 'Pilih Menu untuk Tren',
-                        ),
-                        items: [
+                        value: selectedSeries.productGroupKey,
+                        labelText: 'Pilih Menu untuk Tren',
+                        sheetTitle: 'Pilih Menu untuk Tren HPP',
+                        leadingIcon: Icons.show_chart_rounded,
+                        searchHint: 'Cari menu...',
+                        compact: true,
+                        options: [
                           for (final s in trends)
-                            DropdownMenuItem(
+                            EditorialOption<String>(
                               value: s.productGroupKey,
-                              child: Text(s.productName),
+                              label: s.productName,
                             ),
                         ],
                         onChanged: (value) =>
