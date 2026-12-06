@@ -28,6 +28,7 @@ jobs:
       - run: python3 tools/gen_golden.py && git diff --exit-code
       - run: python3 tools/gen_demo_seed.py && git diff --exit-code
       - run: python3 tools/gen_demo_oct_nov_2026.py && git diff --exit-code
+      - run: python3 tools/gen_initial_oct_nov_2026.py && git diff --exit-code
       - uses: supabase/setup-cli@v1
       - run: supabase start
       - run: supabase db reset

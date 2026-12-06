@@ -263,7 +263,7 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
               controller: _nameController,
               textCapitalization: TextCapitalization.words,
               decoration: const InputDecoration(
-                hintText: 'Mis. Es Kopi Gula Aren',
+                hintText: 'Mis. Es Kopi Gula Aren, Matcha, atau Cireng',
               ),
               validator: (value) {
                 if ((value?.trim() ?? '').isEmpty) {
@@ -280,7 +280,7 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
               controller: _categoryController,
               textCapitalization: TextCapitalization.words,
               decoration: const InputDecoration(
-                hintText: 'Mis. Kopi Susu, Non-Kopi, Makanan Ringan',
+                hintText: 'Mis. Kopi, Non-Kopi, Makanan, atau ketik sendiri',
               ),
             ),
             if (categorySuggestions.isNotEmpty) ...[

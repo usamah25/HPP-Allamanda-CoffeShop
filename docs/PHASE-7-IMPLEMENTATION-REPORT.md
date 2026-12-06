@@ -137,3 +137,29 @@ Following client requirement correction, the application was unified into **one 
    - **Biaya Tab (`CostsAndExpensesHubScreen`):** 2 plain segments (`Pengeluaran` | `Produksi Bulanan`). Replaced `Pos Rutin` recurring engine & `Pengaturan ABC` submenu with **`Salin Bulan Lalu`** (`CopyPreviousMonthScreen`: checkboxes + editable Rupiah amounts, `unexpected_expense` & `direct_material` unchecked by default) and simple **`Kategori`** CRUD.
    - **4-Field Expense Form (`ExpenseFormScreen`):** `Kategori`, `Nominal (Rp)`, `Tanggal`, `Keterangan (opsional)` — with cara bayar, pengelompokan biaya, perkiraan/aktual, and optional receipt photo folded inside `Opsi tambahan`.
    - **Laporan Tab (`ReportsHubScreen` & `ExpenseReportTab`):** 3 plain tabs (`Pengeluaran` | `Riwayat HPP` | `Analisis`), zero `ABC`/`Cost Pool`/`sync_gap` jargon, calm note only on periods containing initial simulation rows, and plain Indonesian labels across PDF & Excel exports (Excel `Pengeluaran` sheet now includes `Asal Data` = `Simulasi awal` / `Dicatat pengguna`).
+- GitHub Actions CI Run #40 (`a13c3d8`): **GREEN** (`https://github.com/usamah25/HPP-Allamanda-CoffeShop/actions/runs/47264973831` — `179/179` tests, `engine` & `test` Success).
+
+---
+
+## 8. Finalization — Focused Oct–Nov 2026 Dataset, Multi-Category Menus & Copy-Month Removal (`0011`)
+
+Per the FASE 7 finalization directive on `phase7/operational-expenses` (leaving migrations `0001`–`0010` completely untouched):
+
+1. **Additive Migration `0011_finalize_phase7_expenses_and_products.sql`** (auto-generated deterministically by `tools/gen_initial_oct_nov_2026.py`, verified with exact `Fraction` arithmetic):
+   - **Removed `Salin Bulan Lalu` RPC:** `DROP FUNCTION IF EXISTS public.copy_expenses_to_period(uuid, date, jsonb);` (no historical rows touched).
+   - **Added `ensure_default_product_activity_usage(p_workspace, p_product)`:** automatically assigns baseline estimated operational usage (`is_estimate = true`) when owners add new Kopi, Non-Kopi, or Makanan menus (e.g., Cireng receives kitchen/gas usage `4` and espresso `0`, so Gas & Listrik flow accurately into food HPP while espresso machine cost does not).
+   - **Focused Primary-Workspace Initial Seed (`oct_nov_2026_v2`, `is_demo = false`, `source_type = 'seed_simulation'`):**
+     - Retains **all 15 preset expense categories** active (with FK `ON DELETE NO ACTION` protection and archive support).
+     - Focuses simulated expenses strictly on **6 prioritized categories**: `Gas (LPG Dapur/Oven)`, `Listrik (PLN)`, `Sewa Area Produksi`, `Gaji & Upah Barista`, `Air (PDAM & Sanitasi)`, and limited `Pengeluaran Tak Terduga & Lain-lain`.
+     - **October 2026 (9 tx = `Rp18.310.000`):** Operasional HPP `Rp17.960.000` (Gaji `Rp8.650.000`, Sewa `Rp6.000.000`, Listrik `Rp2.350.000`, Air `Rp520.000`, Gas `Rp440.000`) + **1 transaksi Biaya Tak Terduga** (`Rp350.000`).
+     - **November 2026 (10 tx = `Rp19.315.000`, `+5,5% MoM`):** Operasional HPP `Rp18.490.000` (Gaji `Rp8.900.000`, Sewa `Rp6.000.000`, Listrik `Rp2.550.000`, Air `Rp560.000`, Gas `Rp480.000`) + **2 transaksi Biaya Tak Terduga** (`Rp825.000`).
+     - Raw material pricing remains strictly in `ingredients` (17 items), `ingredient_price_history`, and `recipe_items` (no mixed direct-material invoice clutter).
+     - **10 menus** spanning **Kopi** (4: `Es Kopi Gula Aren`, `Cafe Latte`, `Iced Americano`, `Cappuccino`), **Non-Kopi** (3: `Iced Matcha Latte`, `Iced Dark Chocolate`, `Lemon Tea`), and **Makanan** (3: `Cireng Bumbu Rujak`, `Kentang Goreng`, `Butter Croissant`), with **21 authoritative immutable snapshots** via `public.save_calculation()`.
+     - Uses calm `Data awal:` provenance notes (zero `[SIMULASI DEMO]` prefixes).
+2. **Removed `Salin Bulan Lalu` from Flutter UX & Data Layer:**
+   - Deleted `copy_previous_month_screen.dart`, route `/abc/pengeluaran/salin`, `CopyExpenseItemInput`, `copyExpensesToPeriod`, `previousPeriodExpensesProvider`, `copyFromPreviousMonth`, and all UI buttons/prompts across `Beranda`, `Biaya → Pengeluaran`, and `Laporan → Pengeluaran`.
+3. **Simplified Form & Flexible Multi-Category Product Catalog:**
+   - 4-field primary expense form (`Kategori`, `Nominal (Rp)`, `Tanggal`, `Catatan (opsional)`), with extra options collapsed in `Opsi tambahan (opsional)`.
+   - `productCategorySuggestionsProvider` always provides 1-tap `Kopi`, `Non-Kopi`, and `Makanan` chips alongside any custom user-entered category.
+   - `ProductsScreen` provides horizontal category filter chips when more than one distinct category exists, while preserving free-form custom categories.
+   - `SupabaseProductRemoteDataSource.insertProduct` calls `ensure_default_product_activity_usage` after creating a new menu.

@@ -260,7 +260,6 @@ class ExpenseRecord {
     this.resourceCostId,
     this.recurringTemplateId,
     this.sourceType = RecordSourceType.userEntry,
-    this.copiedFromExpenseId,
     this.createdAt,
   });
 
@@ -282,7 +281,6 @@ class ExpenseRecord {
   final String? resourceCostId;
   final String? recurringTemplateId;
   final RecordSourceType sourceType;
-  final String? copiedFromExpenseId;
   final DateTime? createdAt;
 
   bool get isSeedSimulation => sourceType == RecordSourceType.seedSimulation;
@@ -292,41 +290,6 @@ class ExpenseRecord {
 
   bool get hasReceipt =>
       receiptPath != null && receiptPath!.trim().isNotEmpty;
-}
-
-/// Checked & editable previous-month expense row submitted to `copy_expenses_to_period()`.
-@immutable
-class CopyExpenseItemInput {
-  const CopyExpenseItemInput({
-    required this.sourceExpenseId,
-    required this.categoryId,
-    required this.name,
-    required this.classification,
-    required this.amount,
-    required this.dayOfMonth,
-    required this.paymentMethod,
-    this.notes,
-  });
-
-  final String sourceExpenseId;
-  final String categoryId;
-  final String name;
-  final ExpenseClassification classification;
-  final Decimal amount;
-  final int dayOfMonth;
-  final PaymentMethod paymentMethod;
-  final String? notes;
-
-  Map<String, dynamic> toRpcJson() => <String, dynamic>{
-        'source_expense_id': sourceExpenseId,
-        'category_id': categoryId,
-        'name': name.trim(),
-        'classification': classification.dbValue,
-        'amount': amount.toString(),
-        'day_of_month': dayOfMonth,
-        'payment_method': paymentMethod.dbValue,
-        if (notes != null && notes!.trim().isNotEmpty) 'notes': notes!.trim(),
-      };
 }
 
 /// Provenance summary for a single month returned by `period_data_origin()`.

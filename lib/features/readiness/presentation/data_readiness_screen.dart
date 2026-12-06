@@ -189,36 +189,19 @@ class DataReadinessScreen extends ConsumerWidget {
                     ),
                   ),
                   if (summary.isEmpty) ...[
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 12),
                     Container(
-                      key: const Key('dashboard_copy_prev_card'),
+                      key: const Key('dashboard_empty_period_hint'),
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
                         color: AppColors.surface,
                         borderRadius: BorderRadius.circular(AppRadius.card),
                         border: Border.all(color: AppColors.line),
                       ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Mulai ${formatPeriodIndonesian(period)} lebih cepat',
-                            style: theme.textTheme.titleMedium,
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'Salin pos biaya bulan lalu sebagai nilai awal yang dapat '
-                            'Anda edit sesuai tagihan aktual bulan ini.',
-                            style: theme.textTheme.bodySmall,
-                          ),
-                          const SizedBox(height: 10),
-                          SecondaryButton(
-                            key: const Key('dashboard_copy_prev_btn'),
-                            label: 'Salin Biaya Bulan Lalu',
-                            onPressed: () =>
-                                context.push(AppRoutes.expenseCopyPrevious),
-                          ),
-                        ],
+                      child: Text(
+                        'Belum ada pengeluaran untuk ${formatPeriodIndonesian(period)}. '
+                        'Catat pengeluaran aktual bulan ini melalui tombol Catat Pengeluaran di atas.',
+                        style: theme.textTheme.bodySmall,
                       ),
                     ),
                   ],

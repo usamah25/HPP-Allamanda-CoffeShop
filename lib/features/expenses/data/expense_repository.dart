@@ -97,13 +97,6 @@ abstract interface class ExpenseRepository {
     required DateTime period,
   });
 
-  /// Copies checked & editable previous-month expenses into [targetPeriod] as initial estimates.
-  Future<int> copyExpensesToPeriod({
-    required String workspaceId,
-    required DateTime targetPeriod,
-    required List<CopyExpenseItemInput> items,
-  });
-
   /// Returns `seed_simulation` vs `user_entry` counts for a single accounting period.
   Future<PeriodDataOrigin> getPeriodDataOrigin({
     required String workspaceId,
@@ -131,7 +124,7 @@ class SupabaseExpenseRepository implements ExpenseRepository {
       'id, workspace_id, category_id, name, classification, amount, '
       'transaction_date, period, payment_method, notes, receipt_path, '
       'is_estimate, source_note, allocation_mode, resource_cost_id, '
-      'recurring_template_id, source_type, copied_from_expense_id, '
+      'recurring_template_id, source_type, '
       'created_at, expense_categories(name)';
 
   static const _templateSelect =
@@ -650,28 +643,6 @@ class SupabaseExpenseRepository implements ExpenseRepository {
   }
 
   @override
-  Future<int> copyExpensesToPeriod({
-    required String workspaceId,
-    required DateTime targetPeriod,
-    required List<CopyExpenseItemInput> items,
-  }) async {
-    if (items.isEmpty) return 0;
-    try {
-      final result = await _client.rpc<Object?>(
-        'copy_expenses_to_period',
-        params: {
-          'p_workspace': workspaceId,
-          'p_target_period': formatPeriodSql(targetPeriod),
-          'p_items': items.map((e) => e.toRpcJson()).toList(growable: false),
-        },
-      );
-      return (result as num?)?.toInt() ?? 0;
-    } catch (error) {
-      throw AppErrorMapper.map(error);
-    }
-  }
-
-  @override
   Future<PeriodDataOrigin> getPeriodDataOrigin({
     required String workspaceId,
     required DateTime period,
@@ -803,7 +774,6 @@ class SupabaseExpenseRepository implements ExpenseRepository {
       resourceCostId: row['resource_cost_id'] as String?,
       recurringTemplateId: row['recurring_template_id'] as String?,
       sourceType: RecordSourceType.fromDbValue(row['source_type'] as String?),
-      copiedFromExpenseId: row['copied_from_expense_id'] as String?,
       createdAt: row['created_at'] != null
           ? DateTime.tryParse(row['created_at'] as String)
           : null,

@@ -11,7 +11,6 @@ import 'package:allamanda_hpp/features/costs/presentation/cost_providers.dart';
 import 'package:allamanda_hpp/features/costs/presentation/resource_costs_screen.dart';
 import 'package:allamanda_hpp/features/expenses/domain/expense_models.dart';
 import 'package:allamanda_hpp/features/expenses/presentation/category_default_allocation_screen.dart';
-import 'package:allamanda_hpp/features/expenses/presentation/copy_previous_month_screen.dart';
 import 'package:allamanda_hpp/features/expenses/presentation/expense_categories_screen.dart';
 import 'package:allamanda_hpp/features/expenses/presentation/expense_form_screen.dart';
 import 'package:allamanda_hpp/features/expenses/presentation/expense_providers.dart';
@@ -248,13 +247,14 @@ void main() {
     expect(find.byKey(const Key('expense_amount_field')), findsOneWidget);
     expect(find.byKey(const Key('expense_date_picker')), findsOneWidget);
     expect(find.byKey(const Key('expense_name_field')), findsOneWidget);
+    expect(find.text('Catatan (opsional)'), findsOneWidget);
     expect(find.byKey(const Key('expense_more_options_tile')), findsOneWidget);
     expect(find.byKey(const Key('expense_anti_double_count_banner')), findsOneWidget);
     expect(find.textContaining('ABC'), findsNothing);
     expect(find.textContaining('Cost Pool'), findsNothing);
   });
 
-  testWidgets('CopyPreviousMonthScreen unchecks unexpected & direct material by default and copies idempotently', (
+  testWidgets('ExpensesOverviewTab omits retired Salin Bulan Lalu on empty & populated months', (
     tester,
   ) async {
     final repo = FakeExpenseRepository(
@@ -268,7 +268,7 @@ void main() {
         ExpenseCategory(
           id: 'c-unexp',
           workspaceId: 'ws-1',
-          name: 'Biaya Tak Terduga',
+          name: 'Pengeluaran Tak Terduga & Lain-lain',
           defaultClassification: ExpenseClassification.unexpectedExpense,
         ),
       ],
@@ -278,34 +278,45 @@ void main() {
           workspaceId: 'ws-1',
           categoryId: 'c-sewa',
           categoryName: 'Sewa Area Produksi',
-          name: 'Sewa Ruko Nov',
+          name: 'Sewa Ruko Bulanan (Nov)',
           classification: ExpenseClassification.abcOverhead,
-          amount: Decimal.fromInt(4500000),
+          amount: Decimal.fromInt(6000000),
           transactionDate: DateTime(2026, 11, 1),
           period: DateTime(2026, 11, 1),
           paymentMethod: PaymentMethod.bankTransfer,
           isEstimate: true,
           sourceType: RecordSourceType.seedSimulation,
         ),
-        ExpenseRecord(
-          id: 'nov-unexp',
-          workspaceId: 'ws-1',
-          categoryId: 'c-unexp',
-          categoryName: 'Biaya Tak Terduga',
-          name: 'Servis Darurat Chiller',
-          classification: ExpenseClassification.unexpectedExpense,
-          amount: Decimal.fromInt(640000),
-          transactionDate: DateTime(2026, 11, 11),
-          period: DateTime(2026, 11, 1),
-          paymentMethod: PaymentMethod.cash,
-          isEstimate: true,
-          sourceType: RecordSourceType.seedSimulation,
-        ),
       ],
     );
 
+    // Populated month (Nov 2026): no Salin Bulan Lalu button
     await tester.pumpWidget(
       ProviderScope(
+        overrides: [
+          activeWorkspaceProvider.overrideWithValue(_demoWs),
+          selectedPeriodProvider.overrideWith(
+            () => _FixedPeriodController(DateTime(2026, 11, 1)),
+          ),
+          expenseRepositoryProvider.overrideWithValue(repo),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.light(useGoogleFonts: false),
+          home: const Scaffold(body: ExpensesOverviewTab()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('expense_add_button')), findsOneWidget);
+    expect(find.byKey(const Key('expense_categories_button')), findsOneWidget);
+    expect(find.byKey(const Key('expense_copy_prev_button')), findsNothing);
+    expect(find.textContaining('Salin'), findsNothing);
+
+    // Empty month (Dec 2026): prompts Catat Pengeluaran, NOT Salin Bulan Lalu
+    await tester.pumpWidget(
+      ProviderScope(
+        key: const ValueKey('dec_empty_scope'),
         overrides: [
           activeWorkspaceProvider.overrideWithValue(_demoWs),
           selectedPeriodProvider.overrideWith(
@@ -315,58 +326,20 @@ void main() {
         ],
         child: MaterialApp(
           theme: AppTheme.light(useGoogleFonts: false),
-          home: const CopyPreviousMonthScreen(),
+          home: const Scaffold(body: ExpensesOverviewTab()),
         ),
       ),
     );
     await tester.pumpAndSettle();
 
-    // Routine cost checked; unexpected cost unchecked by default.
-    final sewaBox = tester.widget<Checkbox>(find.byKey(const Key('copy_check_nov-sewa')));
-    final unexpBox = tester.widget<Checkbox>(find.byKey(const Key('copy_check_nov-unexp')));
-    expect(sewaBox.value, isTrue);
-    expect(unexpBox.value, isFalse);
-    expect(find.text('1 pos dipilih'), findsOneWidget);
-
-    // User can edit amount before copying into Dec 2026 as editable estimate.
-    await tester.enterText(find.byKey(const Key('copy_amount_nov-sewa')), '4650000');
-    await tester.pumpAndSettle();
-    expect(find.text('Rp4.650.000'), findsOneWidget);
-
-    final copied = await repo.copyExpensesToPeriod(
-      workspaceId: 'ws-1',
-      targetPeriod: DateTime(2026, 12, 1),
-      items: [
-        CopyExpenseItemInput(
-          sourceExpenseId: 'nov-sewa',
-          categoryId: 'c-sewa',
-          name: 'Sewa Ruko Nov',
-          classification: ExpenseClassification.abcOverhead,
-          amount: Decimal.fromInt(4650000),
-          dayOfMonth: 1,
-          paymentMethod: PaymentMethod.bankTransfer,
-        ),
-      ],
+    await tester.scrollUntilVisible(
+      find.text('Belum ada pengeluaran bulan ini'),
+      200,
+      scrollable: find.byType(Scrollable).first,
     );
-    expect(copied, 1);
-
-    // Re-copying same row into Dec 2026 is idempotent (0 duplicates).
-    final copiedAgain = await repo.copyExpensesToPeriod(
-      workspaceId: 'ws-1',
-      targetPeriod: DateTime(2026, 12, 1),
-      items: [
-        CopyExpenseItemInput(
-          sourceExpenseId: 'nov-sewa',
-          categoryId: 'c-sewa',
-          name: 'Sewa Ruko Nov',
-          classification: ExpenseClassification.abcOverhead,
-          amount: Decimal.fromInt(4650000),
-          dayOfMonth: 1,
-          paymentMethod: PaymentMethod.bankTransfer,
-        ),
-      ],
-    );
-    expect(copiedAgain, 0);
+    expect(find.text('Belum ada pengeluaran bulan ini'), findsOneWidget);
+    expect(find.textContaining('Salin'), findsNothing);
+    expect(find.byKey(const Key('expense_copy_prev_button')), findsNothing);
   });
 
   testWidgets('ExpenseCategoriesScreen seeds 15 defaults when empty and keeps UI jargon-free', (

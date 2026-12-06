@@ -20,7 +20,7 @@ import 'package:image_picker/image_picker.dart';
 /// 1. Kategori
 /// 2. Nominal (Rp)
 /// 3. Tanggal
-/// 4. Keterangan (opsional)
+/// 4. Catatan (opsional)
 ///
 /// Extra options (metode bayar, dampak HPP, status perkiraan/aktual, lampiran struk)
 /// stay neatly tucked inside a collapsed `Opsi tambahan` section.
@@ -487,14 +487,15 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
               ),
             ),
             const SizedBox(height: 14),
-            // 4. Keterangan (opsional)
+            // 4. Catatan (opsional)
             TextFormField(
               key: const Key('expense_name_field'),
               controller: _noteController,
               maxLines: 2,
               decoration: const InputDecoration(
-                labelText: 'Keterangan (opsional)',
-                hintText: 'Mis. Token listrik bar, nota kopi, atau slip gaji',
+                labelText: 'Catatan (opsional)',
+                hintText:
+                    'Mis. Token listrik PLN, isi ulang gas LPG, atau slip gaji',
               ),
             ),
             const SizedBox(height: 12),

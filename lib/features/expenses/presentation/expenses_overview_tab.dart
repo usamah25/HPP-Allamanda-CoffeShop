@@ -113,25 +113,11 @@ class _ExpensesOverviewTabState extends ConsumerState<ExpensesOverviewTab> {
             onPressed: () => context.push(AppRoutes.expenseCreate),
           ),
           const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(
-                child: SecondaryButton(
-                  key: const Key('expense_copy_prev_button'),
-                  label: 'Salin Bulan Lalu',
-                  onPressed: () => context.push(AppRoutes.expenseCopyPrevious),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: SecondaryButton(
-                  key: const Key('expense_categories_button'),
-                  label:
-                      'Kategori (${categories.where((c) => c.isActive).length})',
-                  onPressed: () => context.push(AppRoutes.expenseCategories),
-                ),
-              ),
-            ],
+          SecondaryButton(
+            key: const Key('expense_categories_button'),
+            label:
+                'Kelola Kategori (${categories.where((c) => c.isActive).length})',
+            onPressed: () => context.push(AppRoutes.expenseCategories),
           ),
           const SizedBox(height: 16),
           summaryAsync.when(
@@ -249,10 +235,10 @@ class _ExpensesOverviewTabState extends ConsumerState<ExpensesOverviewTab> {
                   icon: Icons.receipt_long_outlined,
                   title: 'Belum ada pengeluaran bulan ini',
                   description:
-                      'Catat pengeluaran baru atau salin biaya bulan lalu sebagai '
-                      'nilai awal yang bisa Anda sesuaikan.',
-                  actionLabel: 'Salin Biaya Bulan Lalu',
-                  onAction: () => context.push(AppRoutes.expenseCopyPrevious),
+                      'Catat pengeluaran aktual bulan ini (mis. gas, listrik, sewa, '
+                      'gaji, air, atau biaya tak terduga) agar laporan dan HPP akurat.',
+                  actionLabel: 'Catat Pengeluaran',
+                  onAction: () => context.push(AppRoutes.expenseCreate),
                 );
               }
 

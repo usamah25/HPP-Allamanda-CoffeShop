@@ -97,19 +97,34 @@ class ProductsController extends AsyncNotifier<List<Product>> {
   }
 }
 
-/// Distinct non-empty category strings currently used across workspace menus.
+/// Baseline coffee shop menu categories shown alongside custom user categories.
+const List<String> kDefaultProductCategories = <String>[
+  'Kopi',
+  'Non-Kopi',
+  'Makanan',
+];
+
+/// Distinct non-empty category strings combining baseline and workspace menus.
 final productCategorySuggestionsProvider = Provider<List<String>>((ref) {
   final products = ref.watch(productsProvider).asData?.value ?? const <Product>[];
-  final unique = <String>{};
+  final seenLower = <String>{};
+  final result = <String>[];
+  for (final preset in kDefaultProductCategories) {
+    seenLower.add(preset.toLowerCase());
+    result.add(preset);
+  }
+  final custom = <String>[];
   for (final product in products) {
     final trimmed = product.category?.trim();
-    if (trimmed != null && trimmed.isNotEmpty) {
-      unique.add(trimmed);
+    if (trimmed != null &&
+        trimmed.isNotEmpty &&
+        seenLower.add(trimmed.toLowerCase())) {
+      custom.add(trimmed);
     }
   }
-  final sorted = unique.toList()
-    ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
-  return List.unmodifiable(sorted);
+  custom.sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+  result.addAll(custom);
+  return List.unmodifiable(result);
 });
 
 final productDetailProvider =

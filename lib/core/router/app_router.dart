@@ -11,7 +11,6 @@ import 'package:allamanda_hpp/features/costs/presentation/resource_allocation_sc
 import 'package:allamanda_hpp/features/costs/presentation/resource_cost_form_screen.dart';
 import 'package:allamanda_hpp/features/costs/presentation/resource_costs_screen.dart';
 import 'package:allamanda_hpp/features/expenses/presentation/category_default_allocation_screen.dart';
-import 'package:allamanda_hpp/features/expenses/presentation/copy_previous_month_screen.dart';
 import 'package:allamanda_hpp/features/expenses/presentation/costs_and_expenses_hub_screen.dart';
 import 'package:allamanda_hpp/features/expenses/presentation/expense_categories_screen.dart';
 import 'package:allamanda_hpp/features/expenses/presentation/expense_detail_screen.dart';
@@ -51,7 +50,6 @@ abstract final class AppRoutes {
   static String productRecipe(String id) => '/resep/menu/$id/resep';
   static const String abc = '/abc';
   static const String expenseCreate = '/abc/pengeluaran/baru';
-  static const String expenseCopyPrevious = '/abc/pengeluaran/salin';
   static String expenseDetail(String id) => '/abc/pengeluaran/$id';
   static String expenseEdit(String id) => '/abc/pengeluaran/$id/edit';
   static const String expenseCategories = '/abc/pengeluaran/kategori';
@@ -276,12 +274,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                     parentNavigatorKey: rootNavigatorKey,
                     path: 'pengeluaran/baru',
                     builder: (context, state) => const ExpenseFormScreen(),
-                  ),
-                  GoRoute(
-                    parentNavigatorKey: rootNavigatorKey,
-                    path: 'pengeluaran/salin',
-                    builder: (context, state) =>
-                        const CopyPreviousMonthScreen(),
                   ),
                   GoRoute(
                     parentNavigatorKey: rootNavigatorKey,

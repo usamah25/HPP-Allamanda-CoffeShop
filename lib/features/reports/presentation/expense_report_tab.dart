@@ -89,7 +89,7 @@ class ExpenseReportTab extends ConsumerWidget {
                       icon: Icons.receipt_long_outlined,
                       title: 'Belum ada pengeluaran pada bulan ini',
                       description:
-                          'Catat transaksi atau salin biaya bulan lalu melalui tab Biaya '
+                          'Catat pengeluaran aktual bulan ini melalui tab Biaya '
                           'untuk melihat ringkasan dan perbandingan antarbulan.',
                     ),
                     const SizedBox(height: 16),

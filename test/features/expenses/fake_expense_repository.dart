@@ -455,51 +455,6 @@ class FakeExpenseRepository implements ExpenseRepository {
   }
 
   @override
-  Future<int> copyExpensesToPeriod({
-    required String workspaceId,
-    required DateTime targetPeriod,
-    required List<CopyExpenseItemInput> items,
-  }) async {
-    final norm = normalizePeriod(targetPeriod);
-    final lastDay = DateTime(norm.year, norm.month + 1, 0).day;
-    var inserted = 0;
-    for (final item in items) {
-      final exists = expenses.any(
-        (e) =>
-            e.workspaceId == workspaceId &&
-            e.copiedFromExpenseId == item.sourceExpenseId &&
-            normalizePeriod(e.period) == norm,
-      );
-      if (exists) continue;
-      final cat = categories.where((c) => c.id == item.categoryId).firstOrNull;
-      final day = item.dayOfMonth.clamp(1, lastDay);
-      final id = 'exp-copy-${_seq++}';
-      expenses.add(
-        ExpenseRecord(
-          id: id,
-          workspaceId: workspaceId,
-          categoryId: item.categoryId,
-          categoryName: cat?.name ?? 'Kategori',
-          name: item.name.trim(),
-          classification: item.classification,
-          amount: item.amount,
-          transactionDate: DateTime(norm.year, norm.month, day),
-          period: norm,
-          paymentMethod: item.paymentMethod,
-          notes: item.notes,
-          isEstimate: true,
-          sourceNote: 'Salinan bulan sebelumnya (nilai awal — silakan sesuaikan)',
-          sourceType: RecordSourceType.userEntry,
-          copiedFromExpenseId: item.sourceExpenseId,
-          createdAt: DateTime.now(),
-        ),
-      );
-      inserted += 1;
-    }
-    return inserted;
-  }
-
-  @override
   Future<PeriodDataOrigin> getPeriodDataOrigin({
     required String workspaceId,
     required DateTime period,

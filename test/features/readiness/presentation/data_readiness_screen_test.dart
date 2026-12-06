@@ -290,7 +290,7 @@ void main() {
     expect(find.textContaining('Reset'), findsNothing);
   });
 
-  testWidgets('Empty future month (Dec 2026) offers Salin Biaya Bulan Lalu without seed note', (
+  testWidgets('Empty future month (Dec 2026) encourages actual entry with NO Salin Bulan Lalu or seed note', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -315,11 +315,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.scrollUntilVisible(
-      find.byKey(const Key('dashboard_copy_prev_btn')),
-      200,
-    );
-    expect(find.byKey(const Key('dashboard_copy_prev_btn')), findsOneWidget);
+    expect(find.byKey(const Key('dashboard_empty_period_hint')), findsOneWidget);
+    expect(find.byKey(const Key('readiness_add_expense_button')), findsOneWidget);
+    expect(find.textContaining('Salin'), findsNothing);
+    expect(find.byKey(const Key('dashboard_copy_prev_btn')), findsNothing);
     expect(find.byKey(const Key('dashboard_seed_note')), findsNothing);
   });
 }
