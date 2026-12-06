@@ -242,7 +242,7 @@ begin
     perform public.create_workspace('Anon WS');
     raise exception 'EXPECTED_ERROR_NOT_RAISED: anon create_workspace';
   exception when others then
-    if sqlerrm not like '%not authenticated%' then
+    if sqlerrm not like '%not authenticated%' and sqlerrm not like '%permission denied%' then
       raise exception 'FAIL [2]: wrong error on anon create_workspace: %', sqlerrm;
     end if;
   end;
@@ -251,7 +251,7 @@ begin
     perform public.save_calculation(prod_a, '2026-11-01', 'markup', 25);
     raise exception 'EXPECTED_ERROR_NOT_RAISED: anon save_calculation';
   exception when others then
-    if sqlerrm not like '%not authenticated%' then
+    if sqlerrm not like '%not authenticated%' and sqlerrm not like '%permission denied%' then
       raise exception 'FAIL [2]: wrong error on anon save_calculation: %', sqlerrm;
     end if;
   end;
@@ -720,6 +720,38 @@ begin
     select count(*) into v_cnt from public.calculations where workspace_id = v_ws_tmp;
     if v_cnt <> 0 then
       raise exception 'FAIL [6e]: workspace cascade delete left orphan calculations (%)', v_cnt;
+    end if;
+
+    -- 6f. Internal SECURITY DEFINER helpers and anon RPC execution remain revoked (0013)
+    if exists (
+      select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+       where n.nspname = 'public'
+         and p.prosecdef
+         and has_function_privilege('anon', p.oid, 'EXECUTE')
+    ) then
+      raise exception 'FAIL [6f]: anon can still execute a SECURITY DEFINER function';
+    end if;
+
+    if exists (
+      select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+       where n.nspname = 'public'
+         and p.proname in (
+           '_assert_workspace_access',
+           '_copy_category_default_allocations',
+           '_sync_category_expense_pool',
+           '_sync_individual_expense_pool',
+           'log_ingredient_price'
+         )
+         and has_function_privilege('authenticated', p.oid, 'EXECUTE')
+    ) then
+      raise exception 'FAIL [6f]: authenticated can directly execute internal helper function';
+    end if;
+
+    if exists (
+      select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+       where n.nspname = 'public' and p.proconfig is null
+    ) then
+      raise exception 'FAIL [6f]: public function found with mutable search_path';
     end if;
   end;
 end $test$;
